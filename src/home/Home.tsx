@@ -47,7 +47,7 @@ export default function Home() {
             <b>Turn</b>
             <i>Table</i>
             <svg viewBox="0 0 400 30" preserveAspectRatio="none" aria-hidden="true">
-              <path pathLength="100" d="M4 14 C70 4 130 24 200 12 S330 6 396 16 C340 22 300 20 262 25" />
+              <path pathLength="100" d="M4 18 C70 4 130 28 200 14 S330 2 396 14" />
             </svg>
           </h1>
           <div>

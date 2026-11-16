@@ -29,7 +29,7 @@ export function TopBar({ back = true, onRules }: { back?: boolean; onRules?: () 
     };
   }, []);
   return (
-    <div className="top">
+    <div className="topbar">
       <div className="brand">
         {back && (
           <a className="ib round" href="../../" aria-label="Back to all games" title="Back to all games">

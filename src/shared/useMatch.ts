@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Mode } from './components';
 import type { GameEngine, PlayerId } from './engine';
 import { publishMatch } from './matchInfo';
+import { DEFAULT_MODE, isMode, type Mode } from './modes';
 import { usePlayerNames } from './playerNames';
 import { loadJson, saveJson } from './storage';
 import { type UseGame, useGame } from './useGame';
@@ -36,7 +36,7 @@ export function useMatch<State, Move, Line = unknown>(
 ): UseMatch<State, Move, Line> {
   const game = useGame(engine, { persistKey: persistId });
   const meta = persistId ? loadJson<{ mode?: unknown; scores?: unknown }>(`${persistId}:meta`) : null;
-  const [mode, setMode] = useState<Mode>(() => (meta?.mode === 'vs-cpu' ? 'vs-cpu' : 'pvp'));
+  const [mode, setMode] = useState<Mode>(() => (isMode(meta?.mode) ? meta.mode : DEFAULT_MODE));
   const [scores, setScores] = useState<Record<PlayerId, number>>(() => {
     const s = meta?.scores as Record<PlayerId, number> | undefined;
     return s && Number.isFinite(s[1]) && Number.isFinite(s[2]) ? { 1: s[1], 2: s[2] } : { 1: 0, 2: 0 };

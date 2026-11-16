@@ -21,6 +21,21 @@ export default function Mancala() {
   const { state, status, player, play, legalMoves } = game;
   const names = m.names('South (Player 1)', 'North (Player 2)');
 
+  /** The seeds lying in a pit or a store: up to `max` are drawn, in a loose spiral so the pits do not all look alike. */
+  const seeds = (count: number, key: number, max: number) =>
+    Array.from({ length: Math.min(count, max) }, (_, k) => {
+      const a = k * 2.4 + key;
+      const r = count === 1 ? 0 : Math.min(34, 9 + ((k * 7 + key * 3) % 5) * (k < 6 ? 4 : 6.5));
+      return (
+        <i
+          // biome-ignore lint/suspicious/noArrayIndexKey: seeds are identical and positional
+          key={k}
+          className={`seed s${(k + key) % 4}`}
+          style={{ left: `${50 + Math.cos(a) * r}%`, top: `${50 + Math.sin(a) * r}%` }}
+        />
+      );
+    });
+
   const pit = (i: number) => (
     <button
       key={i}
@@ -28,9 +43,10 @@ export default function Mancala() {
       aria-label={`Pit ${i < 6 ? i + 1 : i - 6}, ${state.slots[i]} seeds, ${i < 6 ? 'South' : 'North'}`}
       disabled={isCpuTurn || !legalMoves.includes(i)}
       onClick={() => play(i)}
-      className="w-16 h-16 rounded-full border-2 border-amber-900 bg-amber-100 text-xl font-bold enabled:hover:bg-amber-200 disabled:cursor-default"
+      className="pit relative w-16 h-16 rounded-full border-2 border-amber-900 bg-amber-100 text-xl font-bold enabled:hover:bg-amber-200 disabled:cursor-default"
     >
-      {state.slots[i]}
+      {seeds(state.slots[i], i, 14)}
+      <b className="pit-count">{state.slots[i]}</b>
     </button>
   );
 
@@ -50,18 +66,20 @@ export default function Mancala() {
 
       <BoardFrame>
         <div className="flex items-center gap-3 bg-amber-800 p-4 rounded-2xl">
-          <div className="w-16 h-36 rounded-full bg-amber-900 text-white flex flex-col items-center justify-center">
-            <span className="text-xs">North store</span>
-            <span className="text-2xl font-bold">{state.slots[P2_STORE]}</span>
+          <div className="store relative w-16 h-36 rounded-full bg-amber-900 text-white flex flex-col items-center justify-between py-1">
+            <span className="text-xs">North</span>
+            {seeds(state.slots[P2_STORE], 21, 22)}
+            <span className="pit-count text-2xl font-bold">{state.slots[P2_STORE]}</span>
           </div>
           <div className="flex flex-col gap-3">
             {/* North's pits run right-to-left from North's point of view, so show 12..7 left to right */}
             <div className="flex gap-3">{[12, 11, 10, 9, 8, 7].map(pit)}</div>
             <div className="flex gap-3">{[0, 1, 2, 3, 4, 5].map(pit)}</div>
           </div>
-          <div className="w-16 h-36 rounded-full bg-amber-900 text-white flex flex-col items-center justify-center">
-            <span className="text-xs">South store</span>
-            <span className="text-2xl font-bold">{state.slots[P1_STORE]}</span>
+          <div className="store relative w-16 h-36 rounded-full bg-amber-900 text-white flex flex-col items-center justify-between py-1">
+            <span className="text-xs">South</span>
+            {seeds(state.slots[P1_STORE], 37, 22)}
+            <span className="pit-count text-2xl font-bold">{state.slots[P1_STORE]}</span>
           </div>
         </div>
       </BoardFrame>

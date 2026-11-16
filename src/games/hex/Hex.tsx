@@ -32,13 +32,13 @@ export default function Hex() {
       </TurnBanner>
 
       <BoardFrame>
-        <div className="board-paper max-w-full overflow-auto p-3">
+        <div className="hex-board board-paper max-w-full overflow-auto p-3">
           {Array.from({ length: SIZE }, (_, r) => (
             <div
               // biome-ignore lint/suspicious/noArrayIndexKey: fixed rows
               key={r}
-              className="flex"
-              style={{ marginLeft: `${r * 1.1}rem` }}
+              className="hex-row flex"
+              style={{ marginLeft: `${r * 1.15}rem` }}
             >
               {Array.from({ length: SIZE }, (_, c) => {
                 const i = r * SIZE + c;
@@ -51,26 +51,17 @@ export default function Hex() {
                     disabled={isCpuTurn || cell !== null || status.state !== 'playing'}
                     onClick={() => play(i)}
                     className={[
-                      'w-[2.2rem] h-8 border border-neutral-500 text-xs',
-                      'bg-amber-50/60 hover:bg-amber-100',
-                      r === 0 || r === SIZE - 1
-                        ? r === 0
-                          ? 'border-t-4 border-t-red-500'
-                          : 'border-b-4 border-b-red-500'
-                        : '',
-                      c === 0
-                        ? 'border-l-4 border-l-blue-500'
-                        : c === SIZE - 1
-                          ? 'border-r-4 border-r-blue-500'
-                          : '',
-                      win?.includes(i) ? 'ring-2 ring-yellow-400 z-10' : '',
+                      'hex-cell',
+                      r === 0 || r === SIZE - 1 ? 'edge-red' : '',
+                      c === 0 || c === SIZE - 1 ? 'edge-blue' : '',
+                      win?.includes(i) ? 'hex-win' : '',
                     ].join(' ')}
                   >
                     {cell && (
                       <i
                         key={cell}
                         className={`gem piece-pop ${cell === 1 ? '' : 'sapphire'}`}
-                        style={{ '--size': '1.35rem' } as CSSProperties}
+                        style={{ '--size': '1.5rem' } as CSSProperties}
                       />
                     )}
                   </button>

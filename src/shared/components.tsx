@@ -14,6 +14,7 @@ import {
 import type { PlayerId } from './engine';
 import { IconEqual, IconRedo, IconRestart, IconTrophy, IconUndo } from './icons';
 import { useMatchInfo } from './matchInfo';
+import { MODES, type Mode } from './modes';
 import { notify } from './notify';
 import { PenDefs } from './PenDefs';
 import { applyPaper, loadPaper } from './paper';
@@ -24,18 +25,24 @@ import { isMuted, setMuted, sfx } from './sound';
 import { Tally } from './Tally';
 import { TopBar } from './TopBar';
 
-export type Mode = 'pvp' | 'vs-cpu';
+export type { Mode } from './modes';
 
+/** The switch between the ways to play (see `modes.ts`). Games with no computer opponent do not show it. */
 export function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
   return (
     <fieldset className="seg">
-      <legend className="sr-only">Game mode</legend>
-      <button type="button" aria-pressed={mode === 'pvp'} onClick={() => onChange('pvp')}>
-        2 Players
-      </button>
-      <button type="button" aria-pressed={mode === 'vs-cpu'} onClick={() => onChange('vs-cpu')}>
-        Vs Computer
-      </button>
+      <legend className="sr-only">How to play</legend>
+      {MODES.map((m) => (
+        <button
+          key={m.id}
+          type="button"
+          title={m.hint}
+          aria-pressed={mode === m.id}
+          onClick={() => onChange(m.id)}
+        >
+          {m.label}
+        </button>
+      ))}
     </fieldset>
   );
 }
