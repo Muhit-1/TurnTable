@@ -1,5 +1,4 @@
 import { type ReactNode, useState } from 'react';
-import type { PlayerId } from './engine';
 
 /**
  * Hides `children` (a player's private information) until the right person taps "ready".
@@ -12,15 +11,15 @@ export function PassGate({
   enabled = true,
   children,
 }: {
-  player: PlayerId;
+  player: number;
   name: string;
   enabled?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState<PlayerId | null>(null);
+  const [open, setOpen] = useState<number | null>(null);
   if (!enabled || open === player) return <>{children}</>;
   return (
-    <div className="flex flex-col items-center gap-3 border-2 border-dashed rounded p-6 bg-white">
+    <div className="pass-gate flex flex-col items-center gap-3 border-2 border-dashed rounded p-6 bg-white">
       <p className="text-sm text-neutral-700">Pass the device to {name}. Nobody else should look!</p>
       <button
         type="button"

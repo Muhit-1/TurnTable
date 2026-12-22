@@ -2,19 +2,24 @@ import { type CSSProperties, useMemo } from 'react';
 import {
   BoardFrame,
   Die,
+  GameControls,
   GameShell,
   ModeToggle,
+  PlayerCountPicker,
   possessive,
   Scoreboard,
   TurnBanner,
 } from '../../shared/components';
+import { isPlayerCount, type PlayerCount, type SeatId, seatList } from '../../shared/engine';
 import { IconDice } from '../../shared/icons';
 import { useLevel } from '../../shared/level';
+import { usePersistentState } from '../../shared/storage';
 import { useMatch } from '../../shared/useMatch';
 import { chooseMove } from './ai';
 import {
   CATEGORIES,
   type Category,
+  createYahtzee,
   openCategories,
   potentialScore,
   ROLLS_PER_TURN,
@@ -25,7 +30,6 @@ import {
   upperBonus,
   upperTotal,
   type YahtzeeState,
-  yahtzeeEngine,
 } from './engine';
 
 const LABEL: Record<Category, string> = {
@@ -45,15 +49,28 @@ const LABEL: Record<Category, string> = {
 };
 
 export default function Yahtzee() {
+  const [players, setPlayers] = usePersistentState<PlayerCount>('yahtzee:players', 2, isPlayerCount);
+  return <YahtzeeMatch key={players} players={players} onPlayers={setPlayers} />;
+}
+
+function YahtzeeMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: (n: PlayerCount) => void }) {
   const [level, levelPicker] = useLevel('yahtzee');
+  const engine = useMemo(() => createYahtzee(undefined, players), [players]);
   const pickMove = useMemo(() => (s: YahtzeeState) => chooseMove(s, level), [level]);
-  const m = useMatch(yahtzeeEngine, { pickMove, delayMs: 550, persistId: 'yahtzee' });
+  const seats = seatList(players);
+  const m = useMatch(engine, {
+    pickMove,
+    delayMs: 550,
+    seats,
+    isCpu: (p: SeatId) => p !== 1,
+    persistId: players === 2 ? 'yahtzee' : `yahtzee:${players}`,
+  });
   const { game, isCpuTurn } = m;
   const { state, status, player, play } = game;
-  const names = m.names('Player 1', 'Player 2');
+  const names = m.seatNames(Object.fromEntries(seats.map((p) => [p, `Player ${p}`])));
   const rolled = state.rollsLeft < ROLLS_PER_TURN;
   const humanTurn = status.state === 'playing' && !isCpuTurn;
-  const card = (p: 1 | 2) => state.cards[p];
+  const card = (p: number) => state.cards[p];
 
   const allowed = openCategories(state);
   const row = (k: Category) => (
@@ -61,11 +78,11 @@ export default function Yahtzee() {
       <th scope="row" className="text-left font-normal pr-4 py-1">
         {LABEL[k]}
       </th>
-      {([1, 2] as const).map((p) => {
+      {seats.map((p) => {
         const v = card(p).scores[k];
         const canPick = humanTurn && rolled && p === player && v === null && allowed.includes(k);
         return (
-          <td key={p} className="text-center w-24">
+          <td key={p} className="text-center">
             {v !== null ? (
               v
             ) : canPick ? (
@@ -89,18 +106,19 @@ export default function Yahtzee() {
     <GameShell id="yahtzee" title="Yahtzee">
       <ModeToggle mode={m.mode} onChange={m.changeMode} />
       {m.mode === 'vs-cpu' && levelPicker}
-      <Scoreboard names={names} scores={m.scores} />
+      <PlayerCountPicker count={players} onChange={onPlayers} />
+      <Scoreboard names={names} scores={m.scores} markers={seats.map((p) => `p${p}`)} />
       <TurnBanner>
         {status.state === 'playing' &&
           (isCpuTurn
-            ? 'Computer is playing…'
+            ? `${names[player]} is playing…`
             : !rolled
               ? `${possessive(names[player])} turn: roll the dice`
               : state.rollsLeft > 0
                 ? `${possessive(names[player])} turn: click dice to keep them, roll again, or pick a box (${state.rollsLeft} roll${state.rollsLeft > 1 ? 's' : ''} left)`
                 : `${possessive(names[player])} turn: pick a box to score`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins ${totalScore(card(status.winner))}–${totalScore(card(status.winner === 1 ? 2 : 1))}!`}
+          `${names[status.winner]} wins with ${totalScore(card(status.winner))} points!`}
         {status.state === 'draw' && "It's a draw!"}
       </TurnBanner>
 
@@ -148,12 +166,11 @@ export default function Yahtzee() {
         <thead>
           <tr>
             <th className="text-left p-1">Scorecard</th>
-            <th className={`w-24 ${player === 1 && status.state === 'playing' ? 'bg-amber-100' : ''}`}>
-              {names[1]}
-            </th>
-            <th className={`w-24 ${player === 2 && status.state === 'playing' ? 'bg-amber-100' : ''}`}>
-              {names[2]}
-            </th>
+            {seats.map((p) => (
+              <th key={p} className={player === p && status.state === 'playing' ? 'bg-amber-100' : ''}>
+                {names[p]}
+              </th>
+            ))}
           </tr>
         </thead>
         <tbody>
@@ -162,7 +179,7 @@ export default function Yahtzee() {
             <th scope="row" className="text-left font-normal">
               Upper bonus (+{UPPER_BONUS} at {UPPER_BONUS_THRESHOLD})
             </th>
-            {([1, 2] as const).map((p) => (
+            {seats.map((p) => (
               <td key={p} className="text-center">
                 {upperTotal(card(p))}/{UPPER_BONUS_THRESHOLD}
                 {upperBonus(card(p)) ? ` +${UPPER_BONUS}` : ''}
@@ -174,7 +191,7 @@ export default function Yahtzee() {
             <th scope="row" className="text-left font-normal">
               Extra Yahtzee bonus
             </th>
-            {([1, 2] as const).map((p) => (
+            {seats.map((p) => (
               <td key={p} className="text-center">
                 {card(p).bonuses ? `+${card(p).bonuses * 100}` : 0}
               </td>
@@ -184,7 +201,7 @@ export default function Yahtzee() {
             <th scope="row" className="text-left">
               Total
             </th>
-            {([1, 2] as const).map((p) => (
+            {seats.map((p) => (
               <td key={p} className="text-center">
                 {totalScore(card(p))}
               </td>
@@ -192,9 +209,13 @@ export default function Yahtzee() {
           </tr>
         </tbody>
       </table>
-      <button type="button" className="px-4 py-2 rounded border bg-white" onClick={game.reset}>
-        New game
-      </button>
+      <GameControls
+        canUndo={game.canUndo && !isCpuTurn}
+        canRedo={game.canRedo && !isCpuTurn}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={game.reset}
+      />
     </GameShell>
   );
 }

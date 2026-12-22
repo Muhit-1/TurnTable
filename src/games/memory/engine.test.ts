@@ -136,3 +136,21 @@ describe('memory AI', () => {
     expect(getBestMove(s, 1)).not.toBe(1); // only remembers the card in hand
   });
 });
+
+describe('more players', () => {
+  it('a miss passes the turn round all four players; the most pairs wins', () => {
+    const eng = createMemory(6, 4, 4);
+    let s = eng.initialState();
+    const seen: number[] = [];
+    let r = 9;
+    for (let i = 0; i < 4000 && eng.getStatus(s).state === 'playing'; i++) {
+      seen.push(s.current);
+      const moves = eng.legalMoves(s);
+      r = (r * 1103515245 + 12345) % 2147483648;
+      s = eng.applyMove(s, moves[moves[0] === 'resolve' ? 0 : r % moves.length]) as MemoryState;
+    }
+    expect(eng.getStatus(s).state).not.toBe('playing');
+    expect(new Set(seen)).toEqual(new Set([1, 2, 3, 4]));
+    expect(Object.values(s.pairs).reduce((a, b) => a + b, 0)).toBe(6);
+  });
+});

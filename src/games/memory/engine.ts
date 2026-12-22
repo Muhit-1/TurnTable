@@ -1,4 +1,4 @@
-import type { GameEngine, Outcome, PlayerId } from '../../shared/engine';
+import type { GameEngine, Outcome, PlayerCount, SeatId } from '../../shared/engine';
 import { randomSeed, shuffle } from '../../shared/rng';
 
 /** A card index to flip, or 'resolve' to turn a mismatched pair back face-down. */
@@ -8,16 +8,24 @@ export interface MemoryState {
   /** symbol id per card position; each id appears exactly twice */
   symbols: number[];
   /** who matched each card, or null while it is still in play */
-  matchedBy: (PlayerId | null)[];
+  matchedBy: (SeatId | null)[];
   /** positions currently face-up and unmatched (0-2) */
   flipped: number[];
-  current: PlayerId;
-  pairs: Record<PlayerId, number>;
+  current: SeatId;
+  /** pairs found by each seat (1 to 4) */
+  pairs: Record<number, number>;
   /** every position revealed so far, oldest first (what a human could remember) */
   reveals: number[];
 }
 
-export function createMemory(pairCount = 8, fixedSeed?: number): GameEngine<MemoryState, MemoryMove> {
+export const seatsOf = (s: Pick<MemoryState, 'pairs'>): SeatId[] =>
+  Object.keys(s.pairs).map(Number) as SeatId[];
+
+export function createMemory(
+  pairCount = 8,
+  fixedSeed?: number,
+  players: PlayerCount = 2,
+): GameEngine<MemoryState, MemoryMove, unknown, SeatId> {
   const isMismatch = (s: MemoryState) =>
     s.flipped.length === 2 && s.symbols[s.flipped[0]] !== s.symbols[s.flipped[1]];
   const isOver = (s: MemoryState) => s.matchedBy.every((m) => m !== null);
@@ -26,7 +34,7 @@ export function createMemory(pairCount = 8, fixedSeed?: number): GameEngine<Memo
   const resolve = (s: MemoryState): MemoryState => ({
     ...s,
     flipped: [],
-    current: s.current === 1 ? 2 : 1,
+    current: ((s.current % seatsOf(s).length) + 1) as SeatId,
   });
 
   return {
@@ -38,7 +46,7 @@ export function createMemory(pairCount = 8, fixedSeed?: number): GameEngine<Memo
         matchedBy: Array(symbols.length).fill(null),
         flipped: [],
         current: 1,
-        pairs: { 1: 0, 2: 0 },
+        pairs: Object.fromEntries(Array.from({ length: players }, (_, i) => [i + 1, 0])),
         reveals: [],
       };
     },
@@ -80,10 +88,11 @@ export function createMemory(pairCount = 8, fixedSeed?: number): GameEngine<Memo
       }
       return { ...cur, flipped, reveals };
     },
-    getStatus(s): Outcome {
+    getStatus(s): Outcome<unknown, SeatId> {
       if (!isOver(s)) return { state: 'playing' };
-      if (s.pairs[1] === s.pairs[2]) return { state: 'draw' };
-      return { state: 'won', winner: s.pairs[1] > s.pairs[2] ? 1 : 2 };
+      const top = Math.max(...seatsOf(s).map((p) => s.pairs[p]));
+      const leaders = seatsOf(s).filter((p) => s.pairs[p] === top);
+      return leaders.length > 1 ? { state: 'draw' } : { state: 'won', winner: leaders[0] };
     },
   };
 }

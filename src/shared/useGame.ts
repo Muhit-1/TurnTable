@@ -10,10 +10,10 @@ interface History<State> {
   future: State[];
 }
 
-export interface UseGame<State, Move, Line> {
+export interface UseGame<State, Move, Line, P extends number = PlayerId> {
   state: State;
-  status: Outcome<Line>;
-  player: PlayerId;
+  status: Outcome<Line, P>;
+  player: P;
   legalMoves: Move[];
   canUndo: boolean;
   canRedo: boolean;
@@ -34,8 +34,8 @@ export interface UseGameOptions {
 }
 
 /** A saved position is only used if the engine can make sense of it. */
-function restore<State, Move, Line>(
-  engine: GameEngine<State, Move, Line>,
+function restore<State, Move, Line, P extends number>(
+  engine: GameEngine<State, Move, Line, P>,
   key: string | undefined,
 ): State | null {
   if (!key) return null;
@@ -44,7 +44,7 @@ function restore<State, Move, Line>(
   try {
     const player = engine.currentPlayer(saved);
     engine.getStatus(saved);
-    return player === 1 || player === 2 ? saved : null;
+    return Number.isInteger(player) && player >= 1 && player <= 4 ? saved : null;
   } catch {
     return null;
   }
@@ -54,8 +54,8 @@ function restore<State, Move, Line>(
 export const SAVED_UNDO_STEPS = 40;
 
 /** The saved undo steps, oldest first. Anything the engine cannot read ends the list there. */
-function restorePast<State, Move, Line>(
-  engine: GameEngine<State, Move, Line>,
+function restorePast<State, Move, Line, P extends number>(
+  engine: GameEngine<State, Move, Line, P>,
   key: string | undefined,
 ): State[] {
   if (!key) return [];
@@ -67,7 +67,7 @@ function restorePast<State, Move, Line>(
       if (st === null || typeof st !== 'object') break;
       const player = engine.currentPlayer(st);
       engine.getStatus(st);
-      if (player !== 1 && player !== 2) break;
+      if (!Number.isInteger(player) || player < 1 || player > 4) break;
       ok.unshift(st);
     } catch {
       break;
@@ -77,10 +77,10 @@ function restorePast<State, Move, Line>(
 }
 
 /** Binds a GameEngine to React state, with undo/redo history and optional save/resume. */
-export function useGame<State, Move, Line = unknown>(
-  engine: GameEngine<State, Move, Line>,
+export function useGame<State, Move, Line = unknown, P extends number = PlayerId>(
+  engine: GameEngine<State, Move, Line, P>,
   { persistKey }: UseGameOptions = {},
-): UseGame<State, Move, Line> {
+): UseGame<State, Move, Line, P> {
   const [history, setHistory] = useState<History<State>>(() => {
     const present = restore(engine, persistKey);
     return {

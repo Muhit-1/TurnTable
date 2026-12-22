@@ -115,12 +115,14 @@ Goal: make it feel like one product. Because Phase 1–2 isolate logic from rend
 ---
 
 ### After release
+- [x] Ludo as played in Bangladesh: cross-shaped board, 2–4 players (or two colours each), pairs (জোড়), capture bonus, three-sixes rule, two-out-to-capture, play on for places; each Bangla rule can be switched off
+- [x] Full official rules and 2–4 players for Uno-style (UNO call and catch, Wild Draw Four challenge, first-card effects, points to 500), Go Fish (7 or 5 cards, ask any player), Snakes and Ladders (six rolls again, three sixes pass), Yahtzee, Scrabble-style and Memory
+- [x] The same Undo / Redo / Restart controls on every game; readable text inside boards on phones
 - [x] Player names: in a two-player game, click a name on the scoreboard to change it (shared by every game)
 - [x] A crash shows a "start a new game" screen instead of a blank page (`src/shared/mount.tsx`)
 - [x] Every game page has a render test (`src/games/ui.smoke.test.tsx`)
 
 ## Backlog / Maybe later (not scheduled)
-- Games for 3 or 4 players (Ludo, Uno, Go Fish): the engine contract is two-player
 - Browser end-to-end tests (Playwright)
 - Online multiplayer (WebSocket or WebRTC)
 - Stats and win/loss history per player

@@ -1,54 +1,83 @@
+import type { SeatId } from '../../shared/engine';
 import { type Level, maybeRandom } from '../../shared/level';
 import {
+  type Colour,
+  currentSeat,
   HOME,
   LAST_TRACK,
   type LudoMove,
   type LudoState,
   ludoEngine,
-  movableTokens,
+  movesFor,
   SAFE_SQUARES,
+  TRACK,
   trackSquare,
+  YARD,
 } from './engine';
 
-/** Roll when needed; otherwise pick the token move with the best simple score. */
-export function getBestMove(s: LudoState): LudoMove {
-  if (s.dice === null) return { kind: 'roll' };
-  const me = s.current;
-  const opp = me === 1 ? 2 : 1;
-  let best = movableTokens(s, me, s.dice)[0];
-  let bestScore = Number.NEGATIVE_INFINITY;
-  for (const t of movableTokens(s, me, s.dice)) {
-    const from = s.tokens[me][t];
-    const to = from === -1 ? 0 : from + s.dice;
-    let score = to; // prefer the furthest-advanced token
-    if (to === HOME) score += 1000;
-    if (from === -1) score += 60; // getting out of the yard is valuable
-    const sq = trackSquare(me, to);
-    if (sq !== null && !SAFE_SQUARES.includes(sq) && s.tokens[opp].some((p) => trackSquare(opp, p) === sq))
-      score += 500; // capture
-    if (to > LAST_TRACK) score += 40; // safe in the home column
-    // moving a token out of an enemy's range (1-6 squares behind) is good
-    const here = trackSquare(me, from);
-    if (
-      here !== null &&
-      s.tokens[opp].some((p) => {
-        const o = trackSquare(opp, p);
-        return o !== null && (here - o + 52) % 52 >= 1 && (here - o + 52) % 52 <= 6;
-      })
-    )
-      score += 30;
-    if (score > bestScore) {
-      bestScore = score;
-      best = t;
+/** How many opponent tokens could reach square `sq` with one roll (1 to 6 squares behind it on the track). */
+function threats(s: LudoState, seat: SeatId, sq: number): number {
+  if (SAFE_SQUARES.has(sq)) return 0;
+  let n = 0;
+  for (const c of s.colours) {
+    if (s.owner[c] === seat) continue;
+    for (const p of s.tokens[c]) {
+      const at = trackSquare(c, p);
+      if (at === null) continue;
+      const behind = (sq - at + TRACK) % TRACK;
+      // the opponent must still be travelling past `sq`, not already turning into its home column
+      if (behind >= 1 && behind <= 6 && p + behind <= LAST_TRACK) n++;
     }
   }
-  return { kind: 'move', token: best };
+  return n;
 }
 
-/** Weaker levels sometimes move a random token instead of the best one. */
+/** A rough value for one move: home and captures first, then safety, then progress. */
+function score(s: LudoState, m: Extract<LudoMove, { kind: 'move' }>): number {
+  const d = s.dice as number;
+  const seat = currentSeat(s);
+  const c: Colour = m.colour;
+  const from = s.tokens[c][m.token];
+  const to = from === YARD ? 0 : from + (m.pair ? d / 2 : d);
+  const sqFrom = trackSquare(c, from);
+  const sqTo = trackSquare(c, to);
+  let v = to / 10;
+  if (from === YARD) v += 30;
+  if (to === HOME) v += 45;
+  else if (to > LAST_TRACK) v += 20;
+  if (sqTo !== null) {
+    for (const oc of s.colours) {
+      if (s.owner[oc] === seat) continue;
+      for (const p of s.tokens[oc])
+        if (trackSquare(oc, p) === sqTo && !SAFE_SQUARES.has(sqTo)) v += 50 + p / 2;
+    }
+    if (SAFE_SQUARES.has(sqTo)) v += 12;
+    v -= threats(s, seat, sqTo) * (m.pair ? 6 : 18);
+    // landing next to your own token makes a pair, which nobody can pass
+    if (s.tokens[c].some((p, u) => u !== m.token && p === to)) v += 8;
+  }
+  if (sqFrom !== null) v += threats(s, seat, sqFrom) * 14;
+  if (m.pair) v -= 4;
+  return v;
+}
+
+export function getBestMove(s: LudoState): LudoMove {
+  if (s.dice === null) return { kind: 'roll' };
+  const moves = movesFor(s, s.dice);
+  let best = moves[0];
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (const m of moves) {
+    const v = score(s, m);
+    if (v > bestScore) {
+      bestScore = v;
+      best = m;
+    }
+  }
+  return best;
+}
+
 export function chooseMove(s: LudoState, level: Level, random: () => number = Math.random): LudoMove {
   const best = getBestMove(s);
   if (best.kind !== 'move') return best;
-  const options = ludoEngine.legalMoves(s).filter((m) => m.kind === 'move');
-  return maybeRandom(level, best, options, random);
+  return maybeRandom(level, best, ludoEngine.legalMoves(s), random);
 }

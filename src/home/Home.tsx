@@ -52,7 +52,8 @@ export default function Home() {
           </h1>
           <div>
             <p className="home-lede">
-              {games.length} games for two people and one screen. <mark>Pick one, then take turns.</mark>
+              {games.length} games for two to four people on one screen.{' '}
+              <mark>Pick one, then take turns.</mark>
             </p>
             <div className="home-names">
               {([1, 2] as const).map((p) => (

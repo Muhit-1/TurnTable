@@ -1,20 +1,22 @@
 import { useSyncExternalStore } from 'react';
-import type { PlayerId } from './engine';
+import type { SeatId } from './engine';
 import { loadJson, saveJson } from './storage';
 
-/** Names the two people at the table chose for themselves. Shared by every game; empty means "use the game's own name". */
-export type PlayerNames = Record<PlayerId, string>;
+/** Names the people at the table chose for themselves (seats 3 and 4 are only used by Ludo). Empty means "use the game's own name". */
+export type PlayerNames = Record<SeatId, string>;
 
 export const MAX_NAME_LENGTH = 14;
 const KEY = 'players';
-const EMPTY: PlayerNames = { 1: '', 2: '' };
+const EMPTY: PlayerNames = { 1: '', 2: '', 3: '', 4: '' };
 
 const clean = (v: unknown) =>
   typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, MAX_NAME_LENGTH) : '';
 
 function read(): PlayerNames {
   const saved = loadJson<Partial<PlayerNames>>(KEY);
-  return saved && typeof saved === 'object' ? { 1: clean(saved[1]), 2: clean(saved[2]) } : EMPTY;
+  return saved && typeof saved === 'object'
+    ? { 1: clean(saved[1]), 2: clean(saved[2]), 3: clean(saved[3]), 4: clean(saved[4]) }
+    : EMPTY;
 }
 
 let names: PlayerNames | null = null;
@@ -25,7 +27,7 @@ const current = () => {
 };
 
 /** Sets one player's name. An empty name goes back to the game's own name for that seat. */
-export function setPlayerName(player: PlayerId, name: string): void {
+export function setPlayerName(player: SeatId, name: string): void {
   const next = { ...current(), [player]: clean(name) };
   names = next;
   saveJson(KEY, next);

@@ -1,4 +1,4 @@
-import type { GameEngine, Outcome, PlayerId } from '../../shared/engine';
+import type { GameEngine, Outcome, PlayerCount, SeatId } from '../../shared/engine';
 import { randomSeed, shuffle } from '../../shared/rng';
 import type { Dictionary } from './dictionary';
 
@@ -166,17 +166,23 @@ export type ScrabbleMove =
 
 export interface ScrabbleState {
   board: (Tile | null)[];
-  racks: Record<PlayerId, string[]>; // 'A'-'Z' or '?' for a blank
+  /** one rack per seat (1 to 4): 'A'-'Z' or '?' for a blank */
+  racks: Record<number, string[]>;
   bag: string[];
-  scores: Record<PlayerId, number>;
-  current: PlayerId;
+  scores: Record<number, number>;
+  current: SeatId;
   seed: number;
   scoreless: number;
-  last: { player: PlayerId; kind: 'play' | 'pass' | 'exchange'; words: string[]; score: number } | null;
+  last: { player: SeatId; kind: 'play' | 'pass' | 'exchange'; words: string[]; score: number } | null;
   over: boolean;
 }
 
-const other = (p: PlayerId): PlayerId => (p === 1 ? 2 : 1);
+export const seatsOf = (s: Pick<ScrabbleState, 'racks'>): SeatId[] =>
+  Object.keys(s.racks).map(Number) as SeatId[];
+const nextOf = (s: Pick<ScrabbleState, 'racks'>, p: SeatId): SeatId =>
+  ((p % seatsOf(s).length) + 1) as SeatId;
+/** Scoreless turns in a row (passes or exchanges) that end the game: three each. */
+export const scorelessLimit = (s: Pick<ScrabbleState, 'racks'>) => 3 * seatsOf(s).length;
 export const rackValue = (rack: string[]) => rack.reduce((a, l) => a + LETTER_VALUES[l], 0);
 
 export function fullBag(): string[] {
@@ -313,20 +319,26 @@ function takeFromRack(rack: string[], letters: string[]): string[] | null {
 export function createScrabble(
   dict: Dictionary,
   fixedSeed?: number,
-): GameEngine<ScrabbleState, ScrabbleMove> {
+  players: PlayerCount = 2,
+): GameEngine<ScrabbleState, ScrabbleMove, unknown, SeatId> {
+  /**
+   * The end: a player who uses their last tile with the bag empty adds everyone else's unplayed tiles to their
+   * score, and each of the others loses their own. After too many scoreless turns, everyone loses their own.
+   */
   const finish = (s: ScrabbleState): ScrabbleState => {
     const scores = { ...s.scores };
-    const out = (p: PlayerId) => s.racks[p].length === 0 && s.bag.length === 0;
-    if (out(1) || out(2)) {
-      const goer: PlayerId = out(1) ? 1 : 2;
-      const bonus = rackValue(s.racks[other(goer)]);
-      scores[goer] += bonus;
-      scores[other(goer)] -= bonus;
+    const goer = seatsOf(s).find((p) => s.racks[p].length === 0 && s.bag.length === 0);
+    if (goer !== undefined) {
+      for (const p of seatsOf(s)) {
+        if (p === goer) continue;
+        const v = rackValue(s.racks[p]);
+        scores[goer] += v;
+        scores[p] -= v;
+      }
       return { ...s, scores, over: true };
     }
-    if (s.scoreless >= SCORELESS_LIMIT) {
-      scores[1] -= rackValue(s.racks[1]);
-      scores[2] -= rackValue(s.racks[2]);
+    if (s.scoreless >= (seatsOf(s).length === 2 ? SCORELESS_LIMIT : scorelessLimit(s))) {
+      for (const p of seatsOf(s)) scores[p] -= rackValue(s.racks[p]);
       return { ...s, scores, over: true };
     }
     return s;
@@ -337,9 +349,11 @@ export function createScrabble(
       const [bag, seed] = shuffle(fullBag(), fixedSeed ?? randomSeed());
       return {
         board: Array(SIZE * SIZE).fill(null),
-        racks: { 1: bag.slice(0, RACK_SIZE), 2: bag.slice(RACK_SIZE, RACK_SIZE * 2) },
-        bag: bag.slice(RACK_SIZE * 2),
-        scores: { 1: 0, 2: 0 },
+        racks: Object.fromEntries(
+          Array.from({ length: players }, (_, i) => [i + 1, bag.slice(i * RACK_SIZE, (i + 1) * RACK_SIZE)]),
+        ),
+        bag: bag.slice(RACK_SIZE * players),
+        scores: Object.fromEntries(Array.from({ length: players }, (_, i) => [i + 1, 0])),
         current: 1,
         seed,
         scoreless: 0,
@@ -361,7 +375,7 @@ export function createScrabble(
       if (move.kind === 'pass') {
         return finish({
           ...s,
-          current: other(me),
+          current: nextOf(s, me),
           scoreless: s.scoreless + 1,
           last: { player: me, kind: 'pass', words: [], score: 0 },
         });
@@ -377,7 +391,7 @@ export function createScrabble(
           bag: bag.slice(move.letters.length),
           racks: { ...s.racks, [me]: [...kept, ...drawn] },
           seed,
-          current: other(me),
+          current: nextOf(s, me),
           scoreless: s.scoreless + 1,
           last: { player: me, kind: 'exchange', words: [], score: 0 },
         });
@@ -397,15 +411,16 @@ export function createScrabble(
         bag: s.bag.slice(draw),
         racks: { ...s.racks, [me]: [...kept, ...s.bag.slice(0, draw)] },
         scores: { ...s.scores, [me]: s.scores[me] + check.total },
-        current: other(me),
+        current: nextOf(s, me),
         scoreless: 0,
         last: { player: me, kind: 'play', words: check.words.map((w) => w.word), score: check.total },
       });
     },
-    getStatus(s): Outcome {
+    getStatus(s): Outcome<unknown, SeatId> {
       if (!s.over) return { state: 'playing' };
-      if (s.scores[1] === s.scores[2]) return { state: 'draw' };
-      return { state: 'won', winner: s.scores[1] > s.scores[2] ? 1 : 2 };
+      const top = Math.max(...seatsOf(s).map((p) => s.scores[p]));
+      const leaders = seatsOf(s).filter((p) => s.scores[p] === top);
+      return leaders.length > 1 ? { state: 'draw' } : { state: 'won', winner: leaders[0] };
     },
   };
 }

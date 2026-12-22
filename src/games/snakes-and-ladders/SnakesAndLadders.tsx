@@ -1,15 +1,30 @@
-import type { CSSProperties } from 'react';
-import { BoardFrame, Die, GameShell, possessive, Scoreboard, TurnBanner } from '../../shared/components';
+import { type CSSProperties, useMemo } from 'react';
+import {
+  BoardFrame,
+  Die,
+  GameControls,
+  GameShell,
+  ModeToggle,
+  PlayerCountPicker,
+  possessive,
+  Scoreboard,
+  TurnBanner,
+} from '../../shared/components';
+import { isPlayerCount, type PlayerCount, type SeatId, seatList } from '../../shared/engine';
 import { IconDice } from '../../shared/icons';
+import { usePersistentState } from '../../shared/storage';
 import { useMatch } from '../../shared/useMatch';
-import { FINAL, LADDERS, SNAKES, snakesEngine } from './engine';
+import { createSnakes, FINAL, LADDERS, SNAKES, type SnakesState } from './engine';
 
 const DESCRIBE = {
   move: '.',
   ladder: ' and climbs a ladder!',
   snake: ' and slides down a snake!',
-  blocked: ' — needs an exact roll, stays put.',
+  blocked: ': it needs the exact number to reach 100, so stays put.',
+  void: ': a third six in a row, so the turn passes.',
 };
+/** each seat's counter: its own colour and shape */
+const PIECE = ['', 'sapphire', 'aquamarine', 'brass'];
 
 /** Centre of square `n` on a 10 x 10 drawing, where the board runs left-to-right, then right-to-left, from the bottom. */
 function centre(n: number): [number, number] {
@@ -72,18 +87,41 @@ function Snake({ head, tail }: { head: number; tail: number }) {
 }
 
 export default function SnakesAndLadders() {
-  const m = useMatch(snakesEngine, { persistId: 'snakes-and-ladders' });
-  const { game } = m;
+  const [players, setPlayers] = usePersistentState<PlayerCount>(
+    'snakes-and-ladders:players',
+    2,
+    isPlayerCount,
+  );
+  return <SnakesMatch key={players} players={players} onPlayers={setPlayers} />;
+}
+
+function SnakesMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: (n: PlayerCount) => void }) {
+  const engine = useMemo(() => createSnakes(players), [players]);
+  const seats = seatList(players);
+  // there is nothing to choose in this game, so the computer simply rolls
+  const pickMove = useMemo(() => (_s: SnakesState) => 'roll' as const, []);
+  const m = useMatch(engine, {
+    pickMove,
+    delayMs: 700,
+    seats,
+    isCpu: (p: SeatId) => p !== 1,
+    persistId: players === 2 ? 'snakes-and-ladders' : `snakes-and-ladders:${players}`,
+  });
+  const { game, isCpuTurn } = m;
   const { state, status, player } = game;
-  const names = m.names('Player 1', 'Player 2');
+  const names = m.seatNames(Object.fromEntries(seats.map((p) => [p, `Player ${p}`])));
   const last = state.last;
 
   return (
     <GameShell id="snakes-and-ladders" title="Snakes and Ladders">
-      <Scoreboard names={names} scores={m.scores} />
+      <ModeToggle mode={m.mode} onChange={m.changeMode} />
+      <PlayerCountPicker count={players} onChange={onPlayers} />
+      <Scoreboard names={names} scores={m.scores} markers={seats.map((p) => `p${p}`)} />
       <TurnBanner>
-        {last && `${names[last.player]} rolled a ${last.roll}${DESCRIBE[last.kind]} `}
-        {status.state === 'playing' && `${possessive(names[player])} turn.`}
+        {last &&
+          `${names[last.player]} rolled a ${last.roll}${DESCRIBE[last.kind]}${last.again ? ' A six: roll again.' : ''} `}
+        {status.state === 'playing' &&
+          (isCpuTurn ? `${names[player]} is rolling…` : `${possessive(names[player])} turn.`)}
         {status.state === 'won' && `${names[status.winner]} reaches ${FINAL} and wins!`}
       </TurnBanner>
 
@@ -96,7 +134,7 @@ export default function SnakesAndLadders() {
             const rowFromBottom = 9 - row;
             const within = rowFromBottom % 2 === 0 ? col : 9 - col;
             const n = rowFromBottom * 10 + within + 1;
-            const here = ([1, 2] as const).filter((p) => state.positions[p] === n);
+            const here = seats.filter((p) => state.positions[p] === n);
             return (
               <div
                 key={n}
@@ -109,9 +147,9 @@ export default function SnakesAndLadders() {
                   {here.map((p) => (
                     <i
                       key={`${p}-${n}`}
-                      className={`gem piece-pop ${p === 1 ? '' : 'sapphire'}`}
-                      style={{ '--size': '1.15rem' } as CSSProperties}
-                      title={`Player ${p}`}
+                      className={`gem piece-pop ${PIECE[p - 1]}`}
+                      style={{ '--size': here.length > 2 ? '0.85rem' : '1.15rem' } as CSSProperties}
+                      title={names[p]}
                     />
                   ))}
                 </div>
@@ -128,28 +166,42 @@ export default function SnakesAndLadders() {
           </svg>
         </div>
       </BoardFrame>
-      {last && <Die value={last.roll} size="3.2rem" rollKey={state.seed} />}
-      <div className="text-sm">
-        <span className="text-rose-600">
-          ● {names[1]}: square {state.positions[1] || 'start'}
-        </span>{' '}
-        ·{' '}
-        <span className="text-sky-600">
-          ● {names[2]}: square {state.positions[2] || 'start'}
-        </span>
+      <div className="dice-tray">
+        <div className="dice" aria-live="polite">
+          {last ? (
+            <Die value={last.roll} size="3rem" rollKey={state.seed} />
+          ) : (
+            <span className="no-dice">no roll yet</span>
+          )}
+        </div>
+        <button
+          type="button"
+          className="px-5 py-2 rounded border bg-neutral-900 text-white disabled:opacity-40"
+          disabled={status.state !== 'playing' || isCpuTurn}
+          onClick={() => game.play('roll')}
+        >
+          <IconDice /> Roll
+        </button>
       </div>
-
-      <button
-        type="button"
-        className="px-6 py-3 rounded border bg-neutral-900 text-white disabled:opacity-40"
-        disabled={status.state !== 'playing'}
-        onClick={() => game.play('roll')}
-      >
-        <IconDice /> Roll the die
-      </button>
-      <button type="button" className="px-4 py-2 rounded border bg-white" onClick={game.reset}>
-        New game
-      </button>
+      <ul className="seat-list">
+        {seats.map((p) => (
+          <li key={p}>
+            <i
+              className={`gem ${PIECE[p - 1]}`}
+              style={{ '--size': '1rem' } as CSSProperties}
+              aria-hidden="true"
+            />
+            {names[p]}: {state.positions[p] ? `square ${state.positions[p]}` : 'not started'}
+          </li>
+        ))}
+      </ul>
+      <GameControls
+        canUndo={game.canUndo && !isCpuTurn}
+        canRedo={game.canRedo && !isCpuTurn}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={game.reset}
+      />
     </GameShell>
   );
 }

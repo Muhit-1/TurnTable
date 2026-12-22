@@ -1,16 +1,23 @@
+import type { SeatId } from '../../shared/engine';
 import { type Level, maybeRandom } from '../../shared/level';
-import { countRank, type GoFishMove, type GoFishState, goFishEngine, ranksHeld } from './engine';
+import { countRank, type GoFishMove, type GoFishState, goFishEngine, ranksHeld, seatsIn } from './engine';
 
-/** Ask for the rank the opponent has shown interest in, else the rank held most often. */
+/**
+ * Ask for a rank someone has shown they hold (they asked for it), from that player; otherwise ask for the rank
+ * held most often, from the player with the most cards.
+ */
 export function getBestMove(s: GoFishState): GoFishMove {
   const me = s.current;
-  const opp = me === 1 ? 2 : 1;
+  const others = seatsIn(s).filter((p) => p !== me && s.hands[p].length > 0);
   const held = ranksHeld(s.hands[me]);
-  const known = held.filter((r) => s.asked[opp].includes(r) && s.hands[opp].length > 0);
-  const pool = known.length ? known : held;
-  let best = pool[0];
-  for (const r of pool) if (countRank(s.hands[me], r) > countRank(s.hands[me], best)) best = r;
-  return { kind: 'ask', rank: best };
+  for (const r of [...held].sort((a, b) => countRank(s.hands[me], b) - countRank(s.hands[me], a))) {
+    const who = others.find((p) => s.asked[p].includes(r));
+    if (who !== undefined) return { kind: 'ask', rank: r, from: who };
+  }
+  let best = held[0];
+  for (const r of held) if (countRank(s.hands[me], r) > countRank(s.hands[me], best)) best = r;
+  const from = others.reduce((a, b) => (s.hands[b].length > s.hands[a].length ? b : a), others[0]) as SeatId;
+  return { kind: 'ask', rank: best, from };
 }
 
 export function chooseMove(s: GoFishState, level: Level, random: () => number = Math.random): GoFishMove {

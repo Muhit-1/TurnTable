@@ -6,5 +6,4 @@ dist/
 .vite/
 
 # local notes and plans (not for the repository)
-CLAUDE.md
 MULTIPLAYER_PLAN.md

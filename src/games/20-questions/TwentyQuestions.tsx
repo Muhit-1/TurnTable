@@ -1,6 +1,7 @@
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BoardFrame,
+  GameControls,
   GameShell,
   type Mode,
   ModeToggle,
@@ -71,6 +72,15 @@ export default function TwentyQuestions() {
           )}
         </div>
       </BoardFrame>
+      <GameControls
+        canUndo={false}
+        canRedo={false}
+        onUndo={() => {}}
+        onRedo={() => {}}
+        onRestart={() => setStarted(null)}
+        undo={false}
+        restartLabel="New round"
+      />
     </GameShell>
   );
 }

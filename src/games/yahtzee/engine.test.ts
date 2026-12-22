@@ -253,3 +253,26 @@ describe('yahtzee AI', () => {
     expect(totalScore(s.cards[1]) + totalScore(s.cards[2])).toBeGreaterThan(250);
   });
 });
+
+describe('three and four players', () => {
+  for (const n of [3, 4] as const) {
+    it(`each of ${n} players fills a scorecard in turn; the highest total wins`, () => {
+      const eng = createYahtzee(7, n);
+      let s = eng.initialState();
+      expect(Object.keys(s.cards)).toHaveLength(n);
+      const order: number[] = [];
+      while (eng.getStatus(s).state === 'playing') {
+        order.push(s.current);
+        s = eng.applyMove(s, roll) as YahtzeeState;
+        s = eng.applyMove(s, { kind: 'score', category: openCategories(s)[0] }) as YahtzeeState;
+      }
+      expect(order).toHaveLength(13 * n);
+      expect(order.slice(0, n)).toEqual(Array.from({ length: n }, (_, i) => i + 1));
+      const st = eng.getStatus(s);
+      if (st.state === 'won') {
+        const best = Math.max(...Object.values(s.cards).map(totalScore));
+        expect(totalScore(s.cards[st.winner])).toBe(best);
+      }
+    });
+  }
+});

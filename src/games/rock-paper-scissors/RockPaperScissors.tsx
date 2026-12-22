@@ -7,11 +7,11 @@ import {
   Scoreboard,
   TurnBanner,
 } from '../../shared/components';
+import { Hand } from '../../shared/doodles';
 import { usePersistentState } from '../../shared/storage';
 import { useMatch } from '../../shared/useMatch';
 import { createRps, THROWS, type Throw } from './engine';
 
-const EMOJI: Record<Throw, string> = { rock: '✊', paper: '✋', scissors: '✌️' };
 const pickMove = (): Throw => THROWS[Math.floor(Math.random() * THROWS.length)];
 
 export default function RockPaperScissors() {
@@ -63,8 +63,8 @@ function Match({
       </TurnBanner>
 
       <BoardFrame>
-        <div className="board-paper flex flex-col items-center gap-3 p-5">
-          <div className="flex gap-3">
+        <div className="board-paper rps-board">
+          <div className="rps-choices">
             {THROWS.map((t) => (
               <button
                 key={t}
@@ -72,18 +72,26 @@ function Match({
                 aria-label={t}
                 disabled={status.state !== 'playing' || isCpuTurn}
                 onClick={() => play(t)}
-                className="pcard w-24 h-28 text-5xl enabled:hover:-translate-y-1 transition-transform disabled:opacity-40"
+                className="rps-choice"
               >
-                {EMOJI[t]}
+                <Hand sign={t} />
+                <span>{t}</span>
               </button>
             ))}
           </div>
 
           {last && (
             <div className="text-center" role="status">
-              <div className="text-4xl" key={`${last.p1}${last.p2}${state.rounds.length}`}>
-                <span className="dice-tumble inline-block">{EMOJI[last.p1]}</span> vs{' '}
-                <span className="dice-tumble inline-block">{EMOJI[last.p2]}</span>
+              <div className="rps-result" key={`${last.p1}${last.p2}${state.rounds.length}`}>
+                <span className={`rps-throw dice-tumble${last.winner === 1 ? ' won' : ''}`}>
+                  <Hand sign={last.p1} />
+                  <small>{names[1]}</small>
+                </span>
+                <b>vs</b>
+                <span className={`rps-throw dice-tumble${last.winner === 2 ? ' won' : ''}`}>
+                  <Hand sign={last.p2} className="flip" />
+                  <small>{names[2]}</small>
+                </span>
               </div>
               <div className="text-sm text-neutral-600">
                 {last.winner ? `${names[last.winner]} wins the round` : 'Tie — replay'}

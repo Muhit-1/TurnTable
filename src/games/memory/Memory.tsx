@@ -4,59 +4,66 @@ import {
   GameControls,
   GameShell,
   ModeToggle,
+  PlayerCountPicker,
   possessive,
   Scoreboard,
   TurnBanner,
 } from '../../shared/components';
+import { PICTURES, Picture } from '../../shared/doodles';
+import { isPlayerCount, type PlayerCount, type SeatId, seatList } from '../../shared/engine';
 import { useLevel } from '../../shared/level';
 import { usePersistentState } from '../../shared/storage';
 import { useMatch } from '../../shared/useMatch';
 import { chooseMove } from './ai';
 import { createMemory, type MemoryState, needsResolve } from './engine';
 
-const SYMBOLS = [
-  '🍎',
-  '🍌',
-  '🍇',
-  '🍒',
-  '🍋',
-  '🍉',
-  '🥝',
-  '🍑',
-  '🍓',
-  '🥕',
-  '🌽',
-  '🍄',
-  '🥑',
-  '🍍',
-  '🥥',
-  '🌶️',
-  '🍐',
-  '🫐',
-];
 const MISMATCH_MS = 1000;
 
 export default function Memory() {
   const [pairs, setPairs] = usePersistentState('memory:pairs', 8);
-  const engine = useMemo(() => createMemory(pairs), [pairs]);
-  return <Match key={pairs} engine={engine} pairs={pairs} onPairs={setPairs} />;
+  const [players, setPlayers] = usePersistentState<PlayerCount>('memory:players', 2, isPlayerCount);
+  const engine = useMemo(() => createMemory(pairs, undefined, players), [pairs, players]);
+  return (
+    <Match
+      key={`${pairs}-${players}`}
+      engine={engine}
+      pairs={pairs}
+      onPairs={setPairs}
+      players={players}
+      onPlayers={setPlayers}
+    />
+  );
 }
+
+/** the colour a seat's matched cards turn */
+const OWNED = ['pcard-gold', 'pcard-teal', 'pcard-rose', 'pcard-sky'];
 
 function Match({
   engine,
   pairs,
   onPairs,
+  players,
+  onPlayers,
 }: {
   engine: ReturnType<typeof createMemory>;
   pairs: number;
   onPairs: (n: number) => void;
+  players: PlayerCount;
+  onPlayers: (n: PlayerCount) => void;
 }) {
   const [level, levelPicker] = useLevel('memory');
   const pickMove = useMemo(() => (s: MemoryState) => chooseMove(s, level), [level]);
-  const m = useMatch(engine, { pickMove, delayMs: 650, persistId: `memory:${pairs}` });
+  const seats = seatList(players);
+  const m = useMatch(engine, {
+    pickMove,
+    delayMs: 650,
+    seats,
+    isCpu: (p: SeatId) => p !== 1,
+    persistId: players === 2 ? `memory:${pairs}` : `memory:${pairs}:${players}`,
+  });
   const { game, isCpuTurn } = m;
   const { state, status, player, play } = game;
-  const names = m.names('Player 1', 'Player 2');
+  const names = m.seatNames(Object.fromEntries(seats.map((p) => [p, `Player ${p}`])));
   const pending = needsResolve(state);
 
   // The human turns a mismatched pair back down after a short look; the computer does it through pickMove.
@@ -72,26 +79,32 @@ function Match({
     <GameShell id="memory" title="Memory">
       <ModeToggle mode={m.mode} onChange={m.changeMode} />
       {m.mode === 'vs-cpu' && levelPicker}
-      <div className="flex gap-2 items-center text-sm">
-        Pairs
-        {[6, 8, 12].map((n) => (
-          <button
-            key={n}
-            type="button"
-            className={`px-3 py-1 rounded border ${n === pairs ? 'bg-neutral-900 text-white' : 'bg-white'}`}
-            onClick={() => onPairs(n)}
-          >
-            {n}
-          </button>
-        ))}
+      <PlayerCountPicker count={players} onChange={onPlayers} />
+      <div className="level">
+        <span className="level-label">Pairs on the table</span>
+        <div className="level-row">
+          {[6, 8, 12].map((n) => (
+            <button
+              key={n}
+              type="button"
+              aria-pressed={n === pairs}
+              className={`px-3 py-1 rounded border ${n === pairs ? 'bg-neutral-900 text-white' : 'bg-white'}`}
+              onClick={() => onPairs(n)}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
       </div>
-      <Scoreboard names={names} scores={m.scores} />
+      <Scoreboard names={names} scores={m.scores} markers={seats.map((p) => `p${p}`)} />
       <div className="text-sm font-medium">
-        Pairs found — {names[1]}: {state.pairs[1]} · {names[2]}: {state.pairs[2]}
+        Pairs found: {seats.map((p) => `${names[p]} ${state.pairs[p]}`).join(' · ')}
       </div>
       <TurnBanner>
         {status.state === 'playing' &&
-          (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
+          (isCpuTurn
+            ? `${names[player]} is thinking…`
+            : `${possessive(names[player])} turn: turn over two cards.`)}
         {status.state === 'won' && `${names[status.winner]} wins!`}
         {status.state === 'draw' && "It's a draw!"}
       </TurnBanner>
@@ -107,16 +120,16 @@ function Match({
                 // biome-ignore lint/suspicious/noArrayIndexKey: fixed grid positions
                 key={i}
                 type="button"
-                aria-label={shown ? `Card ${i + 1}, ${SYMBOLS[sym]}` : `Card ${i + 1}, face down`}
+                aria-label={
+                  shown ? `Card ${i + 1}, ${PICTURES[sym % PICTURES.length]}` : `Card ${i + 1}, face down`
+                }
                 disabled={isCpuTurn || owner !== null || up || status.state !== 'playing'}
                 onClick={() => play(i)}
-                className={`h-20 text-3xl flex items-center justify-center ${
-                  owner === 1 ? 'pcard-gold' : owner === 2 ? 'pcard-teal' : up ? 'pcard' : 'pcard-back'
-                }`}
+                className={`mem-card ${owner !== null ? OWNED[owner - 1] : up ? 'pcard' : 'pcard-back'}`}
               >
                 {shown && (
                   <span key={`${shown}`} className="card-flip">
-                    {SYMBOLS[sym]}
+                    <Picture id={sym} />
                   </span>
                 )}
               </button>

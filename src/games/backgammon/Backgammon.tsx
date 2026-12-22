@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   BoardFrame,
   Die,
+  GameControls,
   GameShell,
   ModeToggle,
   possessive,
@@ -226,16 +227,16 @@ export default function Backgammon() {
         Pip count — {names[1]}: {pipCount(state, 1)} · {names[2]}: {pipCount(state, 2)} · White checkers on
         the board: {state.points.reduce((a, _, i) => a + countAt(state.points, 1, i), 0)}
       </div>
-      <button
-        type="button"
-        className="px-4 py-2 rounded border bg-white"
-        onClick={() => {
+      <GameControls
+        canUndo={game.canUndo && !isCpuTurn}
+        canRedo={game.canRedo && !isCpuTurn}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={() => {
           setSelected(null);
           game.reset();
         }}
-      >
-        New game
-      </button>
+      />
     </GameShell>
   );
 }

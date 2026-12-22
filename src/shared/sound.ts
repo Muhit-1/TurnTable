@@ -60,8 +60,8 @@ function gate(ms = 70): boolean {
 
 export const sfx = {
   /** A piece is placed. Player 1 is a little lower than player 2 so turns are audible. */
-  move(player: 1 | 2 = 1): void {
-    if (gate()) tong(player === 1 ? 196 : 247);
+  move(player = 1): void {
+    if (gate()) tong([196, 247, 220, 262][(player - 1) % 4] ?? 196);
   },
   /** Any other button press. */
   tick(): void {

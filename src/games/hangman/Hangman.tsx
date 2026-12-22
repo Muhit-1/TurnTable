@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BoardFrame,
+  GameControls,
   GameShell,
   type Mode,
   ModeToggle,
@@ -82,6 +83,15 @@ export default function Hangman() {
           )}
         </div>
       </BoardFrame>
+      <GameControls
+        canUndo={false}
+        canRedo={false}
+        onUndo={() => {}}
+        onRedo={() => {}}
+        onRestart={() => setSecret(null)}
+        undo={false}
+        restartLabel="New word"
+      />
     </GameShell>
   );
 }

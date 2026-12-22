@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react';
 import {
   BoardFrame,
+  GameControls,
   GameShell,
   ModeToggle,
   possessive,
@@ -17,6 +18,8 @@ import {
   battleshipEngine,
   FLEET,
   isSunk,
+  type Ship,
+  type Shot,
   SIZE,
   shipAt,
   shipCells,
@@ -24,22 +27,62 @@ import {
 } from './engine';
 
 const COLS = 'ABCDEFGHIJ';
+const ROWS = Array.from({ length: SIZE }, (_, r) => r);
 
 function Grid({ title, cell }: { title: string; cell: (i: number) => ReactNode }) {
   return (
-    <div>
-      <div className="text-sm font-medium text-center mb-1">{title}</div>
-      <div>
-        <div
-          className="grid gap-px rounded-lg bg-sky-900 p-px overflow-hidden"
-          style={{ gridTemplateColumns: `repeat(${SIZE}, 2rem)` }}
-        >
-          {Array.from({ length: SIZE * SIZE }, (_, i) => (
-            <div key={`${COLS[i % SIZE]}${Math.floor(i / SIZE) + 1}`}>{cell(i)}</div>
-          ))}
-        </div>
+    <div className="bs-grid-wrap">
+      <div className="bs-title">{title}</div>
+      <div className="bs-grid" style={{ gridTemplateColumns: `1.4rem repeat(${SIZE}, 2.2rem)` }}>
+        <span />
+        {[...COLS].map((c) => (
+          <span key={c} className="bs-label">
+            {c}
+          </span>
+        ))}
+        {ROWS.map((r) => (
+          <Row key={`row-${r + 1}`} r={r} cell={cell} />
+        ))}
       </div>
     </div>
+  );
+}
+
+function Row({ r, cell }: { r: number; cell: (i: number) => ReactNode }) {
+  return (
+    <>
+      <span className="bs-label">{r + 1}</span>
+      {Array.from({ length: SIZE }, (_, c) => (
+        <div key={`${COLS[c]}${r + 1}`} className="bs-cell-slot">
+          {cell(r * SIZE + c)}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** Which part of a ship a cell is: the bow, the stern or the middle, and which way the ship lies. */
+function hullClass(ship: Ship | undefined, i: number) {
+  if (!ship) return '';
+  const k = ship.cells.indexOf(i);
+  const across = ship.cells.length > 1 && ship.cells[1] - ship.cells[0] === 1;
+  const end = k === 0 ? ' bow' : k === ship.cells.length - 1 ? ' stern' : '';
+  return ` hull ${across ? 'across' : 'down'}${end}`;
+}
+
+/** A drawn mark for a shot: a red cross for a hit, a pencil splash ring for a miss. */
+function ShotMark({ shot }: { shot: Shot }) {
+  return (
+    <svg key={shot} viewBox="0 0 20 20" className={`bs-mark piece-pop ${shot}`} aria-hidden="true">
+      {shot === 'hit' ? (
+        <path d="M4 4 L16 16 M16 4 L4 16" />
+      ) : (
+        <>
+          <circle cx="10" cy="10" r="3.2" />
+          <circle cx="10" cy="10" r="6.5" strokeDasharray="2 2.4" />
+        </>
+      )}
+    </svg>
   );
 }
 
@@ -72,7 +115,6 @@ export default function Battleship() {
     const ship = shipAt(state.fleets[viewer], i);
     const shot = state.shots[opp][i];
     const sunk = ship ? isSunk(ship, state.shots[opp]) : false;
-    const base = sunk ? 'bg-red-900' : ship ? 'bg-slate-500' : 'bg-sky-200';
     const clickable = canAct && placing;
     return (
       <button
@@ -82,16 +124,15 @@ export default function Battleship() {
         onMouseEnter={() => setHover(i)}
         onMouseLeave={() => setHover(null)}
         onClick={() => play({ kind: 'place', row: Math.floor(i / SIZE), col: i % SIZE, horizontal })}
-        className={`w-8 h-8 flex items-center justify-center text-sm ${preview.has(i) ? 'bg-emerald-300' : base}`}
+        className={`bs-cell${hullClass(ship, i)}${sunk ? ' sunk' : ''}${preview.has(i) ? ' preview' : ''}`}
       >
-        {shot && (
-          <span key={shot} className="piece-pop">
-            {shot === 'hit' ? '💥' : '•'}
-          </span>
-        )}
+        {shot && <ShotMark shot={shot} />}
       </button>
     );
   };
+
+  const sunkOnEnemy = sunkShips(state.fleets[opp], state.shots[viewer]);
+  const sunkEnemy = new Set(sunkOnEnemy.flatMap((s) => s.cells));
 
   const enemyCell = (i: number) => {
     const shot = state.shots[viewer][i];
@@ -102,18 +143,13 @@ export default function Battleship() {
         aria-label={`Enemy waters ${coord(i)}${shot ? `, ${shot}` : ''}`}
         disabled={!(canAct && !placing) || shot !== null}
         onClick={() => play({ kind: 'fire', cell: i })}
-        className={`w-8 h-8 flex items-center justify-center text-sm ${shot === 'hit' ? 'bg-red-300' : shot === 'miss' ? 'bg-sky-300' : revealed ? 'bg-slate-400' : 'bg-sky-100 enabled:hover:bg-sky-300'}`}
+        className={`bs-cell target${revealed ? `${hullClass(revealed, i)} revealed` : ''}${sunkEnemy.has(i) ? ' sunk' : ''}`}
       >
-        {shot && (
-          <span key={shot} className="piece-pop">
-            {shot === 'hit' ? '💥' : '•'}
-          </span>
-        )}
+        {shot && <ShotMark shot={shot} />}
       </button>
     );
   };
 
-  const sunkOnEnemy = sunkShips(state.fleets[opp], state.shots[viewer]);
   const last = state.last;
 
   return (
@@ -135,9 +171,9 @@ export default function Battleship() {
 
       <BoardFrame frame={['#35506b', '#1f3347']}>
         <PassGate player={viewer} name={names[viewer]} enabled={pvp && !over}>
-          <div className="flex flex-col items-center gap-3">
+          <div className="bs-board">
             {placing && canAct && (
-              <div className="flex gap-2 items-center">
+              <div className="bs-tools">
                 <button
                   type="button"
                   className="px-3 py-1 rounded border bg-white"
@@ -154,12 +190,12 @@ export default function Battleship() {
                 </button>
               </div>
             )}
-            <div className="flex flex-wrap justify-center gap-4">
+            <div className="bs-seas">
               <Grid title={`${possessive(names[viewer])} fleet`} cell={ownCell} />
               {!placing && <Grid title="Enemy waters" cell={enemyCell} />}
             </div>
             {!placing && (
-              <div className="text-xs text-neutral-600">
+              <div className="bs-note">
                 Enemy ships sunk:{' '}
                 {sunkOnEnemy.length ? sunkOnEnemy.map((s) => s.name).join(', ') : 'none yet'} (
                 {sunkOnEnemy.length}/{FLEET.length})
@@ -174,9 +210,13 @@ export default function Battleship() {
           The enemy fleet is shown in grey on the right-hand grid.
         </div>
       )}
-      <button type="button" className="px-4 py-2 rounded border bg-white" onClick={game.reset}>
-        New game
-      </button>
+      <GameControls
+        canUndo={game.canUndo && !isCpuTurn}
+        canRedo={game.canRedo && !isCpuTurn}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={game.reset}
+      />
     </GameShell>
   );
 }

@@ -1,4 +1,4 @@
-import type { GameEngine, PlayerId } from '../../shared/engine';
+import type { GameEngine, Outcome, PlayerCount, SeatId } from '../../shared/engine';
 import { nextInt, randomSeed } from '../../shared/rng';
 
 export const FINAL = 100;
@@ -30,30 +30,50 @@ export const SNAKES: Record<number, number> = {
 
 export type SnakesMove = 'roll';
 
+/** Three sixes in a row: the third is not played and the turn passes. */
+export const MAX_SIXES = 3;
+
 export interface RollResult {
-  player: PlayerId;
+  player: SeatId;
   roll: number;
   from: number;
   /** square reached by the dice before any snake or ladder */
   landed: number;
   to: number;
-  kind: 'move' | 'ladder' | 'snake' | 'blocked';
+  kind: 'move' | 'ladder' | 'snake' | 'blocked' | 'void';
+  /** a six: the same player rolls again */
+  again: boolean;
 }
 
 export interface SnakesState {
-  /** 0 = off the board, waiting to enter */
-  positions: Record<PlayerId, number>;
-  current: PlayerId;
+  players: PlayerCount;
+  /** square of each seat; 0 = off the board, waiting to enter */
+  positions: Record<number, number>;
+  current: SeatId;
+  /** sixes rolled in a row this turn */
+  sixes: number;
   seed: number;
   last: RollResult | null;
-  winner: PlayerId | null;
+  winner: SeatId | null;
 }
 
-export function createSnakes(fixedSeed?: number): GameEngine<SnakesState, SnakesMove> {
+/**
+ * Snakes and Ladders (সাপ লুডু), 2 to 4 players, as usually played:
+ *  - everyone starts off the board and moves by the roll of one die, from 1 to 100;
+ *  - landing on the foot of a ladder climbs it, landing on a snake's head slides to its tail;
+ *  - a six earns another roll, but a third six in a row is not played and the turn passes;
+ *  - you need the exact number to land on 100: a bigger roll leaves you where you are.
+ */
+export function createSnakes(
+  players: PlayerCount = 2,
+  fixedSeed?: number,
+): GameEngine<SnakesState, SnakesMove, unknown, SeatId> {
   return {
     initialState: () => ({
-      positions: { 1: 0, 2: 0 },
+      players,
+      positions: Object.fromEntries(Array.from({ length: players }, (_, i) => [i + 1, 0])),
       current: 1,
+      sixes: 0,
       seed: fixedSeed ?? randomSeed(),
       last: null,
       winner: null,
@@ -64,12 +84,23 @@ export function createSnakes(fixedSeed?: number): GameEngine<SnakesState, Snakes
       if (move !== 'roll' || s.winner !== null) return null;
       const [r, seed] = nextInt(s.seed, 6);
       const roll = r + 1;
-      const from = s.positions[s.current];
+      const me = s.current;
+      const following = ((me % s.players) + 1) as SeatId;
+      const from = s.positions[me];
+      const sixes = roll === 6 ? s.sixes + 1 : 0;
+      if (sixes >= MAX_SIXES) {
+        return {
+          ...s,
+          seed,
+          sixes: 0,
+          current: following,
+          last: { player: me, roll, from, landed: from, to: from, kind: 'void', again: false },
+        };
+      }
       const landed = from + roll;
       let to = landed;
       let kind: RollResult['kind'] = 'move';
       if (landed > FINAL) {
-        // An exact roll is needed to finish: overshooting means staying put.
         to = from;
         kind = 'blocked';
       } else if (LADDERS[landed] !== undefined) {
@@ -79,16 +110,20 @@ export function createSnakes(fixedSeed?: number): GameEngine<SnakesState, Snakes
         to = SNAKES[landed];
         kind = 'snake';
       }
-      const positions = { ...s.positions, [s.current]: to };
+      const won = to === FINAL;
+      const again = roll === 6 && !won;
       return {
-        positions,
-        current: to === FINAL ? s.current : s.current === 1 ? 2 : 1,
+        ...s,
+        positions: { ...s.positions, [me]: to },
+        current: won || again ? me : following,
+        sixes: again ? sixes : 0,
         seed,
-        last: { player: s.current, roll, from, landed, to, kind },
-        winner: to === FINAL ? s.current : null,
+        last: { player: me, roll, from, landed, to, kind, again },
+        winner: won ? me : null,
       };
     },
-    getStatus: (s) => (s.winner === null ? { state: 'playing' } : { state: 'won', winner: s.winner }),
+    getStatus: (s): Outcome<unknown, SeatId> =>
+      s.winner === null ? { state: 'playing' } : { state: 'won', winner: s.winner },
   };
 }
 

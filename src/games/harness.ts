@@ -107,9 +107,9 @@ function scripted(engine: AnyEngine, moves: unknown[]) {
   return { final: s, lastMove: moves[moves.length - 1] };
 }
 
-function simple<S, M>(
+function simple<S, M, P extends number = 1 | 2>(
   id: string,
-  engine: GameEngine<S, M>,
+  engine: GameEngine<S, M, unknown, P>,
   choose?: (s: S, level: Level, random: () => number) => M,
 ): Harness {
   return {

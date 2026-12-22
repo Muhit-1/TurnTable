@@ -1,174 +1,249 @@
 import { describe, expect, it } from 'vitest';
-import { getBestMove } from './ai';
+import { seeded } from '../harness';
+import { chooseMove, getBestMove } from './ai';
 import {
+  BANGLA_RULES,
   createLudo,
   HOME,
+  LAST_TRACK,
+  type LudoRules,
+  type LudoSetup,
   type LudoState,
-  MAX_SIXES,
-  movableTokens,
+  movesFor,
+  SAFE_SQUARES,
+  STARS,
   START,
+  seating,
   TRACK,
   trackSquare,
+  YARD,
 } from './engine';
 
-const e = createLudo(1);
-const base = (over: Partial<LudoState> = {}): LudoState => ({ ...e.initialState(), ...over });
-/** A state with the given dice value ready, so tests need no lucky seeds. */
-const ready = (dice: number, tokens: LudoState['tokens'], current: 1 | 2 = 1, sixes = 0) =>
-  base({ dice, tokens, current, sixes });
-const yard = [-1, -1, -1, -1];
+const two: LudoSetup = { players: 2, twoColours: false, rules: BANGLA_RULES };
+const e = createLudo(two, 1);
+const yard = [YARD, YARD, YARD, YARD];
+const done = [HOME, HOME, HOME, HOME];
 
-/** Finds a seed whose first roll equals `roll`. */
-const seedFor = (roll: number) => {
-  for (let seed = 0; seed < 2000; seed++) {
-    const n = e.applyMove(base({ seed }), { kind: 'roll' });
-    if (n?.last?.roll === roll) return seed;
-  }
-  throw new Error('no seed');
-};
+/** A two-player position (red = seat 1, yellow = seat 2) with `dice` waiting for red. */
+function pos(
+  red: number[],
+  yellow: number[],
+  dice: number | null,
+  rules: Partial<LudoRules> = {},
+): LudoState {
+  const s = createLudo({ ...two, rules: { ...BANGLA_RULES, ...rules } }, 1).initialState();
+  return { ...s, tokens: [red, yard.slice(), yellow, yard.slice()], dice };
+}
+const move = (token: number, pair = false) => ({ kind: 'move' as const, colour: 0 as const, token, pair });
 
-describe('ludo geometry', () => {
-  it('maps progress to absolute squares from each start', () => {
-    expect(trackSquare(1, 0)).toBe(0);
-    expect(trackSquare(1, 10)).toBe(10);
+describe('the board', () => {
+  it('has 52 track squares, a start square per colour 13 apart, and a star eight on from each', () => {
+    expect(START).toEqual([0, 13, 26, 39]);
+    expect(STARS).toEqual([8, 21, 34, 47]);
+    expect(SAFE_SQUARES.size).toBe(8);
     expect(trackSquare(2, 0)).toBe(26);
-    expect(trackSquare(2, 30)).toBe((26 + 30) % TRACK);
-    expect(trackSquare(1, -1)).toBeNull();
-    expect(trackSquare(1, 51)).toBeNull(); // home column
-    expect(trackSquare(1, HOME)).toBeNull();
-    expect(START).toEqual({ 1: 0, 2: 26 });
+    expect(trackSquare(3, 20)).toBe((39 + 20) % TRACK);
+  });
+
+  it('turns into the home column two squares before the start square', () => {
+    // red's last track square is 50; 51 (the square before its start) is never stepped on by red
+    expect(trackSquare(0, LAST_TRACK)).toBe(50);
+    expect(trackSquare(0, LAST_TRACK + 1)).toBeNull();
+    expect(trackSquare(0, YARD)).toBeNull();
+    expect(trackSquare(0, HOME)).toBeNull();
+  });
+
+  it('seats 2, 3 or 4 players; two players can each take two opposite colours', () => {
+    expect(seating(two)).toEqual({ colours: [0, 2], owner: [1, 0, 2, 0] });
+    expect(seating({ ...two, twoColours: true })).toEqual({ colours: [0, 1, 2, 3], owner: [1, 2, 1, 2] });
+    expect(seating({ ...two, players: 3 }).colours).toEqual([0, 1, 2]);
+    expect(seating({ ...two, players: 4 }).owner).toEqual([1, 2, 3, 4]);
   });
 });
 
-describe('ludo moves', () => {
-  it('a token leaves the yard only on a six', () => {
-    expect(movableTokens({ tokens: { 1: yard, 2: yard } }, 1, 5)).toEqual([]);
-    expect(movableTokens({ tokens: { 1: yard, 2: yard } }, 1, 6)).toEqual([0, 1, 2, 3]);
+describe('entering and sixes', () => {
+  it('needs a six to bring a token out, onto its start square', () => {
+    expect(movesFor(pos(yard, yard, 5), 5)).toEqual([]);
+    const s = e.applyMove(pos(yard, yard, 6), move(0)) as LudoState;
+    expect(s.tokens[0][0]).toBe(0);
+    // a six earns another roll: still red
+    expect(s.turn).toBe(0);
+    expect(s.dice).toBeNull();
   });
 
-  it('rolling with no possible move passes the turn', () => {
-    const s = e.applyMove(base({ seed: seedFor(3) }), { kind: 'roll' });
-    expect(s?.dice).toBeNull();
-    expect(s?.current).toBe(2);
-    expect(s?.last).toMatchObject({ roll: 3, note: 'no move possible' });
+  it('lists identical moves once (any one of the tokens in the yard)', () => {
+    expect(movesFor(pos(yard, yard, 6), 6)).toHaveLength(1);
   });
 
-  it('rolling a six with all tokens in the yard lets you enter and then roll again', () => {
-    const rolled = e.applyMove(base({ seed: seedFor(6) }), { kind: 'roll' });
-    expect(rolled?.dice).toBe(6);
-    expect(rolled?.current).toBe(1);
-    const moved = rolled && e.applyMove(rolled, { kind: 'move', token: 2 });
-    expect(moved?.tokens[1]).toEqual([-1, -1, 0, -1]);
-    expect(moved?.current).toBe(1); // extra roll
-    expect(moved?.dice).toBeNull();
-    expect(moved?.sixes).toBe(1);
-  });
-
-  it('a non-six move passes the turn and moves exactly the rolled steps', () => {
-    const s = ready(4, { 1: [10, -1, -1, -1], 2: yard });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[1][0]).toBe(14);
-    expect(n?.current).toBe(2);
-    expect(n?.sixes).toBe(0);
-  });
-
-  it('three sixes in a row forfeit the turn without moving', () => {
-    const s = base({ sixes: MAX_SIXES - 1, seed: seedFor(6), tokens: { 1: [5, 5, 5, 5], 2: yard } });
-    const n = e.applyMove(s, { kind: 'roll' });
-    expect(n?.current).toBe(2);
-    expect(n?.tokens[1]).toEqual([5, 5, 5, 5]);
-    expect(n?.last?.note).toMatch(/third six/);
-  });
-
-  it('rejects rolling twice, moving before rolling, illegal tokens and unknown moves', () => {
-    expect(e.applyMove(base(), { kind: 'move', token: 0 })).toBeNull();
-    const s = ready(3, { 1: [10, -1, -1, -1], 2: yard });
-    expect(e.applyMove(s, { kind: 'roll' })).toBeNull();
-    expect(e.applyMove(s, { kind: 'move', token: 1 })).toBeNull(); // in the yard, roll is not a six
-    expect(e.applyMove(s, { kind: 'move', token: 9 })).toBeNull();
-    // @ts-expect-error deliberately invalid
-    expect(e.applyMove(s, { kind: 'jump' })).toBeNull();
-  });
-});
-
-describe('ludo captures and safety', () => {
-  it('landing on an opponent token sends it back to the yard', () => {
-    // player 1 progress 30 -> square 30; player 2 progress 4 -> square 30 (26 + 4)
-    const s = ready(2, { 1: [28, -1, -1, -1], 2: [4, 10, -1, -1] });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[2]).toEqual([-1, 10, -1, -1]);
-    expect(n?.last?.note).toMatch(/captures 1/);
-  });
-
-  it('start squares are safe: no capture', () => {
-    // player 2 sits on its start square 26 (progress 0); player 1 lands there at progress 26
-    const s = ready(2, { 1: [24, -1, -1, -1], 2: [0, -1, -1, -1] });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[2][0]).toBe(0);
-  });
-
-  it('tokens in the home column cannot be captured', () => {
-    const s = ready(1, { 1: [10, -1, -1, -1], 2: [51, -1, -1, -1] });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[2][0]).toBe(51);
-  });
-
-  it('own tokens may share a square', () => {
-    const s = ready(2, { 1: [3, 5, -1, -1], 2: yard });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[1].slice(0, 2)).toEqual([5, 5]);
-  });
-
-  it('a capture on the way around uses the right wrap-around square', () => {
-    // player 2 progress 45 -> square (26 + 45) % 52 = 19; player 1 progress 17 + 2 = 19
-    const s = ready(2, { 1: [17, -1, -1, -1], 2: [45, -1, -1, -1] });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[2][0]).toBe(-1);
-  });
-});
-
-describe('ludo finishing', () => {
-  it('needs an exact roll to reach home', () => {
-    expect(movableTokens({ tokens: { 1: [54, HOME, -1, -1], 2: yard } }, 1, 3)).toEqual([]);
-    expect(movableTokens({ tokens: { 1: [54, HOME, -1, -1], 2: yard } }, 1, 2)).toEqual([0]);
-  });
-
-  it('getting every token home wins and stops play', () => {
-    const s = ready(2, { 1: [HOME, HOME, HOME, 54], 2: yard });
-    const n = e.applyMove(s, { kind: 'move', token: 3 });
-    expect(n && e.getStatus(n)).toEqual({ state: 'won', winner: 1 });
-    expect(n && e.legalMoves(n)).toEqual([]);
-    expect(n && e.applyMove(n, { kind: 'roll' })).toBeNull();
-  });
-
-  it('entering the home column and moving along it works', () => {
-    const s = ready(3, { 1: [49, -1, -1, -1], 2: yard });
-    const n = e.applyMove(s, { kind: 'move', token: 0 });
-    expect(n?.tokens[1][0]).toBe(52);
-  });
-});
-
-describe('ludo AI', () => {
-  it('rolls when it must, captures when it can, and gets out of the yard on a six', () => {
-    expect(getBestMove(base())).toEqual({ kind: 'roll' });
-    const cap = ready(2, { 1: [28, 10, -1, -1], 2: [4, -1, -1, -1] });
-    expect(getBestMove(cap)).toEqual({ kind: 'move', token: 0 });
-    const six = ready(6, { 1: [3, -1, -1, -1], 2: yard });
-    expect(getBestMove(six)).toEqual({ kind: 'move', token: 1 });
-  });
-
-  it('plays a full game against itself with only legal moves, always ending in a win', () => {
-    let s = createLudo(7).initialState();
-    const eng = createLudo(7);
-    let n = 0;
-    while (eng.getStatus(s).state === 'playing' && n++ < 20000) {
-      const next = eng.applyMove(s, getBestMove(s));
-      expect(next).not.toBeNull();
-      if (!next) break;
-      s = next;
+  it('a third six in a row is not played and the turn passes', () => {
+    const s = { ...pos([5, YARD, YARD, YARD], yard, null), sixes: 2 };
+    // find a seed whose roll is a six
+    let seed = 0;
+    for (; seed < 500; seed++) {
+      const r = e.applyMove({ ...s, seed }, { kind: 'roll' }) as LudoState;
+      if (r.last?.roll === 6) break;
     }
-    expect(eng.getStatus(s).state).toBe('won');
-    const w = s.winner as 1 | 2;
-    expect(s.tokens[w].every((p) => p === HOME)).toBe(true);
+    const after = e.applyMove({ ...s, seed }, { kind: 'roll' }) as LudoState;
+    expect(after.last?.note).toMatch(/third six/);
+    expect(after.turn).toBe(1);
+    expect(after.tokens[0][0]).toBe(5);
+    // with the rule off the six is played as usual
+    const off = e.applyMove(
+      { ...s, seed, setup: { ...two, rules: { ...BANGLA_RULES, threeSixes: false } } },
+      {
+        kind: 'roll',
+      },
+    ) as LudoState;
+    expect(off.dice).toBe(6);
   });
+
+  it('with no move, a roll passes the turn, but a six still rolls again', () => {
+    let seed = 0;
+    const s = pos(yard, yard, null);
+    for (; seed < 500; seed++)
+      if ((e.applyMove({ ...s, seed }, { kind: 'roll' }) as LudoState).last?.roll !== 6) break;
+    expect((e.applyMove({ ...s, seed }, { kind: 'roll' }) as LudoState).turn).toBe(1);
+  });
+});
+
+describe('capturing', () => {
+  it('landing on a lone opponent sends it to its yard and earns another roll', () => {
+    // red at 12 and 20; yellow's token sits on absolute 15 (its progress 41), an ordinary square
+    const s = e.applyMove(pos([12, 20, YARD, YARD], [41, YARD, YARD, YARD], 3), move(0)) as LudoState;
+    expect(s.tokens[2][0]).toBe(YARD);
+    expect(s.turn).toBe(0);
+    expect(s.last?.note).toMatch(/captures/);
+  });
+
+  it('never captures on a safe square', () => {
+    // absolute 8 is a star; yellow's progress 34 puts it there
+    const s = e.applyMove(pos([4, 20, YARD, YARD], [34, YARD, YARD, YARD], 4), move(0)) as LudoState;
+    expect(s.tokens[2][0]).toBe(34);
+    expect(s.tokens[0][0]).toBe(8);
+  });
+
+  it('a player with only one token out cannot capture (Bangla rule), unless the rule is off', () => {
+    const lone = e.applyMove(pos([12, YARD, YARD, YARD], [41, YARD, YARD, YARD], 3), move(0)) as LudoState;
+    expect(lone.tokens[2][0]).toBe(41);
+    const off = e.applyMove(
+      pos([12, YARD, YARD, YARD], [41, YARD, YARD, YARD], 3, { twoToCapture: false }),
+      move(0),
+    ) as LudoState;
+    expect(off.tokens[2][0]).toBe(YARD);
+  });
+
+  it('without the capture bonus the turn passes after a capture', () => {
+    const s = e.applyMove(
+      pos([12, 20, YARD, YARD], [41, YARD, YARD, YARD], 3, { captureBonus: false }),
+      move(0),
+    ) as LudoState;
+    expect(s.turn).toBe(1);
+  });
+});
+
+describe('pairs (জোড়)', () => {
+  it('an opponent pair cannot be passed or landed on by a single token', () => {
+    // yellow pair on absolute 15 (progress 41), red single at 12 with other red out
+    const s = pos([12, 30, YARD, YARD], [41, 41, YARD, YARD], 5);
+    expect(movesFor(s, 5).some((m) => m.token === 0)).toBe(false);
+    expect(movesFor({ ...s, dice: 2 }, 2).some((m) => m.token === 0)).toBe(true);
+  });
+
+  it('a pair moves only on an even roll, half the roll each, and captures where it lands', () => {
+    const s = pos([12, 12, YARD, YARD], [41, YARD, YARD, YARD], 6);
+    const pairMove = movesFor(s, 6).find((m) => m.pair);
+    expect(pairMove).toBeDefined();
+    expect(movesFor({ ...s, dice: 5 }, 5).some((m) => m.pair)).toBe(false);
+    const after = e.applyMove(s, move(0, true)) as LudoState;
+    expect(after.tokens[0].slice(0, 2)).toEqual([15, 15]);
+    expect(after.tokens[2][0]).toBe(YARD);
+  });
+
+  it('a pair jumps an opponent pair and can capture a pair', () => {
+    // red pair at 12 jumps the yellow pair on 15 and lands on 16
+    const s = pos([12, 12, YARD, YARD], [41, 41, YARD, YARD], 8);
+    const after = e.applyMove(s, move(0, true)) as LudoState;
+    expect(after.tokens[0].slice(0, 2)).toEqual([16, 16]);
+    expect(after.tokens[2].slice(0, 2)).toEqual([41, 41]);
+    const hit = e.applyMove(pos([12, 12, YARD, YARD], [41, 41, YARD, YARD], 6), move(0, true)) as LudoState;
+    expect(hit.tokens[2].slice(0, 2)).toEqual([YARD, YARD]);
+  });
+
+  it('pairs mean nothing when the rule is off', () => {
+    const s = pos([12, 30, YARD, YARD], [41, 41, YARD, YARD], 5, { pairs: false });
+    expect(movesFor(s, 5).some((m) => m.token === 0)).toBe(true);
+    expect(movesFor(pos([10, 10, YARD, YARD], yard, 6, { pairs: false }), 6).some((m) => m.pair)).toBe(false);
+  });
+});
+
+describe('finishing', () => {
+  it('needs the exact number to reach the centre', () => {
+    const s = pos([54, HOME, HOME, HOME], yard, 3);
+    expect(movesFor(s, 3)).toEqual([]);
+    expect(movesFor({ ...s, dice: 2 }, 2)).toHaveLength(1);
+  });
+
+  it('two players: the first home wins and the game ends', () => {
+    const s = e.applyMove(pos([54, HOME, HOME, HOME], [10, YARD, YARD, YARD], 2), move(0)) as LudoState;
+    expect(e.getStatus(s)).toEqual({ state: 'won', winner: 1 });
+    expect(e.legalMoves(s)).toEqual([]);
+  });
+
+  it('four players play on for places after the first finishes', () => {
+    const four = createLudo({ players: 4, twoColours: false, rules: BANGLA_RULES }, 2);
+    const s0 = four.initialState();
+    const s: LudoState = {
+      ...s0,
+      tokens: [[54, HOME, HOME, HOME], [10, YARD, YARD, YARD], yard, yard],
+      dice: 2,
+    };
+    const after = four.applyMove(s, move(0)) as LudoState;
+    expect(after.finished).toEqual([1]);
+    expect(four.getStatus(after).state).toBe('playing');
+    expect(after.turn).toBe(1);
+    // with play-on off the game ends at once
+    const quick = four.applyMove(
+      { ...s, setup: { ...s.setup, rules: { ...BANGLA_RULES, playOn: false } } },
+      move(0),
+    ) as LudoState;
+    expect(four.getStatus(quick)).toEqual({ state: 'won', winner: 1 });
+  });
+
+  it('two colours each: a player wins only when both colours are home', () => {
+    const tc = createLudo({ players: 2, twoColours: true, rules: BANGLA_RULES }, 3);
+    const s0 = tc.initialState();
+    const s: LudoState = {
+      ...s0,
+      tokens: [[54, HOME, HOME, HOME], yard, [10, YARD, YARD, YARD], yard],
+      dice: 2,
+    };
+    const after = tc.applyMove(s, move(0)) as LudoState;
+    expect(tc.getStatus(after).state).toBe('playing');
+    const s2: LudoState = { ...s0, tokens: [[54, HOME, HOME, HOME], yard, done, yard], dice: 2 };
+    expect(tc.getStatus(tc.applyMove(s2, move(0)) as LudoState)).toEqual({ state: 'won', winner: 1 });
+  });
+});
+
+describe('whole games', () => {
+  for (const setup of [
+    two,
+    { players: 3, twoColours: false, rules: BANGLA_RULES },
+    { players: 4, twoColours: false, rules: BANGLA_RULES },
+    { players: 2, twoColours: true, rules: BANGLA_RULES },
+    { players: 4, twoColours: false, rules: { ...BANGLA_RULES, pairs: false, twoToCapture: false } },
+  ] as LudoSetup[]) {
+    it(`computer against computer finishes (${setup.players} players${setup.twoColours ? ', two colours each' : ''})`, () => {
+      const eng = createLudo(setup, 11);
+      const rnd = seeded(4);
+      let s = eng.initialState();
+      for (let i = 0; i < 20000 && eng.getStatus(s).state === 'playing'; i++) {
+        const m = i % 3 === 0 ? chooseMove(s, 'easy', rnd) : getBestMove(s);
+        expect(eng.legalMoves(s)).toContainEqual(m);
+        s = eng.applyMove(s, m) as LudoState;
+        for (const row of s.tokens) expect(row).toHaveLength(4);
+      }
+      expect(eng.getStatus(s).state).toBe('won');
+      if (setup.rules.playOn) expect(new Set(s.finished).size).toBe(setup.players);
+    }, 60000);
+  }
 });

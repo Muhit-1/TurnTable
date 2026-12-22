@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { createSnakes, FINAL, LADDERS, SNAKES, type SnakesState, squareToCell } from './engine';
+import { createSnakes, FINAL, LADDERS, MAX_SIXES, SNAKES, type SnakesState, squareToCell } from './engine';
 
-const e = createSnakes(1);
+const e = createSnakes(2, 1);
 
 describe('snakes and ladders board', () => {
   it('has no snake/ladder chains, and ladders go up while snakes go down', () => {
@@ -31,7 +31,7 @@ describe('snakes and ladders board', () => {
 describe('snakes and ladders engine', () => {
   it('same seed gives the same roll; rolls are 1-6', () => {
     const a = e.applyMove(e.initialState(), 'roll');
-    const b = createSnakes(1).applyMove(createSnakes(1).initialState(), 'roll');
+    const b = createSnakes(2, 1).applyMove(createSnakes(2, 1).initialState(), 'roll');
     expect(a?.last).toEqual(b?.last);
     expect(a?.last?.roll).toBeGreaterThanOrEqual(1);
     expect(a?.last?.roll).toBeLessThanOrEqual(6);
@@ -70,6 +70,7 @@ describe('snakes and ladders engine', () => {
     const s = e.applyMove(at(10, seedFor(3)), 'roll');
     expect(s?.positions[1]).toBe(13);
     expect(s?.current).toBe(2);
+    expect(s?.last?.again).toBe(false);
     expect(s?.last?.kind).toBe('move');
   });
 
@@ -104,6 +105,29 @@ describe('snakes and ladders engine', () => {
   it('a ladder that ends on 100 wins', () => {
     const s = e.applyMove(at(77, seedFor(3)), 'roll'); // 80 -> 100
     expect(s?.winner).toBe(1);
+  });
+
+  it('a six rolls again; a third six in a row is not played and the turn passes', () => {
+    const six = e.applyMove(at(10, seedFor(6)), 'roll');
+    expect(six?.positions[1]).toBe(6); // 10 + 6 lands on the snake at 16
+    expect(six?.current).toBe(1);
+    expect(six?.last?.again).toBe(true);
+    const third = e.applyMove({ ...at(30, seedFor(6)), sixes: MAX_SIXES - 1 }, 'roll');
+    expect(third?.last?.kind).toBe('void');
+    expect(third?.positions[1]).toBe(30);
+    expect(third?.current).toBe(2);
+  });
+
+  it('seats up to four players, taking turns in order', () => {
+    const four = createSnakes(4, 3);
+    let s = four.initialState();
+    expect(Object.keys(s.positions)).toHaveLength(4);
+    const order: number[] = [];
+    for (let i = 0; i < 40 && s.winner === null; i++) {
+      if (!s.last?.again) order.push(s.current);
+      s = four.applyMove(s, 'roll') as SnakesState;
+    }
+    expect(new Set(order)).toEqual(new Set([1, 2, 3, 4]));
   });
 
   it('rejects unknown moves', () => {

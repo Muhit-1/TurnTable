@@ -329,3 +329,28 @@ describe('with the real dictionary', () => {
     expect(Date.now() - t0).toBeLessThan(60000);
   }, 90000);
 });
+
+describe('three and four players', () => {
+  it('deals a rack to each player and passes the turn round the table', () => {
+    const eng = createScrabble(small, 7, 4);
+    const s0 = eng.initialState();
+    expect(Object.keys(s0.racks)).toHaveLength(4);
+    for (const p of [1, 2, 3, 4]) expect(s0.racks[p]).toHaveLength(7);
+    expect(s0.bag).toHaveLength(100 - 28);
+    let s = s0;
+    const order: number[] = [];
+    for (let i = 0; i < 4; i++) {
+      order.push(s.current);
+      s = eng.applyMove(s, { kind: 'pass' }) as typeof s;
+    }
+    expect(order).toEqual([1, 2, 3, 4]);
+  });
+
+  it('twelve scoreless turns end a four-player game, each losing their own tiles', () => {
+    const eng = createScrabble(small, 7, 4);
+    let s = eng.initialState();
+    for (let i = 0; i < 12; i++) s = eng.applyMove(s, { kind: 'pass' }) as typeof s;
+    expect(eng.getStatus(s).state).not.toBe('playing');
+    for (const p of [1, 2, 3, 4]) expect(s.scores[p]).toBeLessThan(0);
+  });
+});

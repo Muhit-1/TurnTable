@@ -11,7 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type { PlayerId } from './engine';
+import type { PlayerCount, SeatId } from './engine';
 import { IconEqual, IconRedo, IconRestart, IconTrophy, IconUndo } from './icons';
 import { useMatchInfo } from './matchInfo';
 import { MODES, type Mode } from './modes';
@@ -26,6 +26,36 @@ import { Tally } from './Tally';
 import { TopBar } from './TopBar';
 
 export type { Mode } from './modes';
+
+/** How many people are playing, for the games that seat more than two. Changing it starts a new game. */
+export function PlayerCountPicker({
+  count,
+  onChange,
+  options = [2, 3, 4],
+}: {
+  count: number;
+  onChange: (n: PlayerCount) => void;
+  options?: readonly PlayerCount[];
+}) {
+  return (
+    <div className="level">
+      <span className="level-label">Players</span>
+      <div className="level-row">
+        {options.map((n) => (
+          <button
+            key={n}
+            type="button"
+            aria-pressed={count === n}
+            className={`px-3 py-1 rounded border ${count === n ? 'bg-neutral-900 text-white' : 'bg-white'}`}
+            onClick={() => onChange(n)}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** The switch between the ways to play (see `modes.ts`). Games with no computer opponent do not show it. */
 export function ModeToggle({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => void }) {
@@ -68,22 +98,28 @@ const GameContext = createContext('');
 export function Scoreboard({
   names,
   scores,
+  markers,
+  active,
 }: {
-  names: Record<PlayerId, string>;
-  scores: Record<PlayerId, number>;
+  /** names by seat; one row per seat */
+  names: Record<number, string>;
+  scores: Record<number, number>;
+  /** the marker class for each seat, in seat order (default: the game's pair from TOKENS) */
+  markers?: readonly string[];
+  /** seats to show as "to move" (default: the seat whose turn it is) */
+  active?: readonly number[];
 }) {
-  const tokens = TOKENS[useContext(GameContext)] ?? ['p1', 'p2'];
+  const gameId = useContext(GameContext);
+  const tokens = markers ?? TOKENS[gameId] ?? ['p1', 'p2'];
   const info = useMatchInfo();
   const chosen = usePlayerNames();
-  const [editing, setEditing] = useState<PlayerId | null>(null);
+  const [editing, setEditing] = useState<SeatId | null>(null);
+  const seats = Object.keys(names).map(Number) as SeatId[];
+  const isActive = (p: number) => (active ? active.includes(p) : !!info && !info.over && info.player === p);
   return (
     <div className="players">
-      {([1, 2] as const).map((p) => (
-        <div
-          key={p}
-          className={`player${info && !info.over && info.player === p ? ' active' : ''}`}
-          data-tok={tokens[p - 1]}
-        >
+      {seats.map((p) => (
+        <div key={p} className={`player${isActive(p) ? ' active' : ''}`} data-tok={tokens[p - 1]}>
           <i className={`tok ${tokens[p - 1]}`} aria-hidden="true" />
           <span className="pn">
             {editing === p ? (
@@ -125,7 +161,7 @@ export function Scoreboard({
               />
             </svg>
           </span>
-          <Tally n={scores[p]} />
+          <Tally n={scores[p] ?? 0} />
         </div>
       ))}
     </div>
@@ -145,10 +181,13 @@ export function BoardFrame({
   children,
   className = '',
   frame,
+  plaques = true,
 }: {
   children: ReactNode;
   className?: string;
   frame?: [string, string];
+  /** name tags for seats 1 and 2 at the bottom and top edges; boards with more seats label them on the board */
+  plaques?: boolean;
 }) {
   const style = frame ? ({ '--frame-1': frame[0], '--frame-2': frame[1] } as CSSProperties) : undefined;
   const info = useMatchInfo();
@@ -156,7 +195,7 @@ export function BoardFrame({
     <div className={`board-frame ${className}`} style={style}>
       <i className="tape t1" aria-hidden="true" />
       <i className="tape t2" aria-hidden="true" />
-      {info && (
+      {info && plaques && Object.keys(info.names).length <= 2 && (
         <>
           <span className={`plaque top${!info.over && info.player === 2 ? ' on' : ''}`}>{info.names[2]}</span>
           <span className={`plaque bot${!info.over && info.player === 1 ? ' on' : ''}`}>{info.names[1]}</span>
@@ -205,29 +244,41 @@ export function Die({
   );
 }
 
+/**
+ * The same three controls on every game, in the same place (under the scoreboard).
+ * `undo={false}` hides Undo and Redo, for games where stepping back would show a hidden word.
+ */
 export function GameControls({
   canUndo,
   canRedo,
   onUndo,
   onRedo,
   onRestart,
+  undo = true,
+  restartLabel = 'Restart',
 }: {
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
   onRedo: () => void;
   onRestart: () => void;
+  undo?: boolean;
+  restartLabel?: string;
 }) {
   return (
     <div className="controls-row">
-      <button type="button" className="act" disabled={!canUndo} onClick={onUndo}>
-        <IconUndo /> Undo
-      </button>
-      <button type="button" className="act" disabled={!canRedo} onClick={onRedo}>
-        <IconRedo /> Redo
-      </button>
+      {undo && (
+        <>
+          <button type="button" className="act" disabled={!canUndo} onClick={onUndo}>
+            <IconUndo /> Undo
+          </button>
+          <button type="button" className="act" disabled={!canRedo} onClick={onRedo}>
+            <IconRedo /> Redo
+          </button>
+        </>
+      )}
       <button type="button" className="act strong" onClick={onRestart}>
-        <IconRestart /> Restart
+        <IconRestart /> {restartLabel}
       </button>
     </div>
   );
@@ -345,17 +396,28 @@ function useFit(slot: RefObject<HTMLElement | null>, el: RefObject<HTMLElement |
     let raf = 0;
     const refit = () => {
       raf = 0;
-      target.style.zoom = '1';
-      const natural = target.firstElementChild?.getBoundingClientRect();
-      if (!natural || natural.width === 0 || natural.height === 0) return;
       const room = box.getBoundingClientRect();
       const cs = getComputedStyle(box);
       const w = room.width - Number.parseFloat(cs.paddingLeft) - Number.parseFloat(cs.paddingRight);
       const h = room.height - Number.parseFloat(cs.paddingTop) - Number.parseFloat(cs.paddingBottom);
-      // Leave a margin around the board and never let it grow past a comfortable size.
-      const fill = Math.min(w / natural.width, h / natural.height) * 0.97;
-      const cap = 1100 / Math.max(natural.width, natural.height);
-      target.style.zoom = String(Math.max(0.3, Math.min(fill, cap)));
+      // Text inside the board is kept readable by dividing its size by --fit (see notebook.css), which makes the
+      // board itself a little bigger as it shrinks. So measure, scale, and measure again until it settles.
+      let fit = 1;
+      for (let pass = 0; pass < 4; pass++) {
+        target.style.zoom = '1';
+        target.style.setProperty('--fit', String(fit));
+        const natural = target.firstElementChild?.getBoundingClientRect();
+        if (!natural || natural.width === 0 || natural.height === 0) return;
+        // Leave a margin around the board and never let it grow past a comfortable size.
+        const fill = Math.min(w / natural.width, h / natural.height) * 0.97;
+        const cap = 1100 / Math.max(natural.width, natural.height);
+        const zoom = Math.max(0.3, Math.min(fill, cap));
+        const settled = Math.abs(zoom - fit) < 0.01;
+        fit = zoom;
+        if (settled) break;
+      }
+      target.style.zoom = String(fit);
+      target.style.setProperty('--fit', String(fit));
     };
     const schedule = () => {
       if (!raf) raf = requestAnimationFrame(refit);
@@ -388,7 +450,8 @@ export function GameShell({ id, title, children }: { id: string; title: string; 
   const board = at < 0 ? null : items[at];
   const rest = at < 0 ? items : items.slice(at + 1);
   const controls = rest.filter((c) => isValidElement(c) && c.type === GameControls);
-  const after = rest.filter((c) => !controls.includes(c));
+  const below = rest.filter((c) => isValidElement(c) && c.type === BelowBoard);
+  const after = rest.filter((c) => !controls.includes(c) && !below.includes(c));
   useFit(slot, fit, at < 0);
   const info = useMatchInfo();
   useEffect(() => {
@@ -443,10 +506,13 @@ export function GameShell({ id, title, children }: { id: string; title: string; 
                 </div>
                 {controls.length > 0 && <div className="ts-panel controls">{controls}</div>}
               </div>
-              <div className="ts-center" ref={slot}>
-                <div className="ts-fit" ref={fit}>
-                  {board}
+              <div className="ts-center-col">
+                <div className="ts-center" ref={slot}>
+                  <div className="ts-fit" ref={fit}>
+                    {board}
+                  </div>
                 </div>
+                {below.length > 0 && <div className="ts-below">{below}</div>}
               </div>
               <div className={`ts-panel right${after.length ? '' : ' empty'}`}>{after}</div>
             </>
@@ -457,6 +523,11 @@ export function GameShell({ id, title, children }: { id: string; title: string; 
       </div>
     </GameContext.Provider>
   );
+}
+
+/** Things that belong right under the board (a hand of cards, a rack of tiles), in the centre column. */
+export function BelowBoard({ children }: { children: ReactNode }) {
+  return <div className="below-board">{children}</div>;
 }
 
 /** A heading that shrinks until it fits on one line. */

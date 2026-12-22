@@ -19,10 +19,10 @@ export function sitePlugin(siteUrl: string): Plugin[] {
       const game = /allgames\/([^/]+)\//.exec(ctx.path);
       const meta = game ? games.find((g) => g.id === game[1]) : undefined;
       const up = game ? '../../' : './';
-      const title = meta ? `${meta.title} — TurnTable` : 'TurnTable — two-player games on one screen';
+      const title = meta ? `${meta.title} — TurnTable` : 'TurnTable — board, card and dice games on one screen';
       const description = meta
         ? `Play ${meta.title} free in your browser with a friend or the computer. ${meta.objective}`
-        : `${games.length} two-player games for one shared screen: chess, checkers, Connect Four, Go, Backgammon and more. Play with a friend or the computer, free, no sign-up.`;
+        : `${games.length} games for two to four people on one shared screen: chess, checkers, Connect Four, Go, Backgammon and more. Play with a friend or the computer, free, no sign-up.`;
       const url = game ? `${base}allgames/${game[1]}/` : base;
       const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
       const ld = {

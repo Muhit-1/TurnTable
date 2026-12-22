@@ -1,4 +1,4 @@
-import type { GameEngine, Outcome, PlayerId } from '../../shared/engine';
+import type { GameEngine, Outcome, PlayerCount, SeatId } from '../../shared/engine';
 import { nextInt, randomSeed } from '../../shared/rng';
 
 export const CATEGORIES = [
@@ -40,8 +40,9 @@ export interface YahtzeeState {
   dice: number[]; // 5 values 1-6; zeros before the first roll of a turn
   held: boolean[];
   rollsLeft: number;
-  cards: Record<PlayerId, Scorecard>;
-  current: PlayerId;
+  /** one scorecard per seat (1 to 4) */
+  cards: Record<number, Scorecard>;
+  current: SeatId;
   seed: number;
 }
 
@@ -127,14 +128,21 @@ export function potentialScore(s: YahtzeeState, category: Category): number {
   return scoreFor(category, s.dice, jokerActive(s));
 }
 
-export function createYahtzee(fixedSeed?: number): GameEngine<YahtzeeState, YahtzeeMove> {
-  const isOver = (s: YahtzeeState) => isFull(s.cards[1]) && isFull(s.cards[2]);
+/** The seats in a game: one per scorecard. */
+export const seatsOf = (s: Pick<YahtzeeState, 'cards'>): SeatId[] =>
+  Object.keys(s.cards).map(Number) as SeatId[];
+
+export function createYahtzee(
+  fixedSeed?: number,
+  players: PlayerCount = 2,
+): GameEngine<YahtzeeState, YahtzeeMove, unknown, SeatId> {
+  const isOver = (s: YahtzeeState) => seatsOf(s).every((p) => isFull(s.cards[p]));
   return {
     initialState: () => ({
       dice: Array(DICE).fill(0),
       held: Array(DICE).fill(false),
       rollsLeft: ROLLS_PER_TURN,
-      cards: { 1: emptyCard(), 2: emptyCard() },
+      cards: Object.fromEntries(Array.from({ length: players }, (_, i) => [i + 1, emptyCard()])),
       current: 1,
       seed: fixedSeed ?? randomSeed(),
     }),
@@ -181,7 +189,7 @@ export function createYahtzee(fixedSeed?: number): GameEngine<YahtzeeState, Yaht
           return {
             ...s,
             cards: { ...s.cards, [s.current]: next },
-            current: s.current === 1 ? 2 : 1,
+            current: ((s.current % seatsOf(s).length) + 1) as SeatId,
             dice: Array(DICE).fill(0),
             held: Array(DICE).fill(false),
             rollsLeft: ROLLS_PER_TURN,
@@ -191,12 +199,11 @@ export function createYahtzee(fixedSeed?: number): GameEngine<YahtzeeState, Yaht
           return null;
       }
     },
-    getStatus(s): Outcome {
+    getStatus(s): Outcome<unknown, SeatId> {
       if (!isOver(s)) return { state: 'playing' };
-      const a = totalScore(s.cards[1]);
-      const b = totalScore(s.cards[2]);
-      if (a === b) return { state: 'draw' };
-      return { state: 'won', winner: a > b ? 1 : 2 };
+      const top = Math.max(...seatsOf(s).map((p) => totalScore(s.cards[p])));
+      const leaders = seatsOf(s).filter((p) => totalScore(s.cards[p]) === top);
+      return leaders.length > 1 ? { state: 'draw' } : { state: 'won', winner: leaders[0] };
     },
   };
 }

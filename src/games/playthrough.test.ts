@@ -16,7 +16,7 @@ describe.each(HARNESSES.map((h) => [h.id, h] as const))('%s', (_id, h) => {
     const { final, lastMove } = h.playthrough(seeded(17));
     const status = engine.getStatus(final);
     expect(status.state, 'game should be finished').not.toBe('playing');
-    if (status.state === 'won') expect([1, 2]).toContain(status.winner);
+    if (status.state === 'won') expect([1, 2, 3, 4]).toContain(status.winner);
     expect(engine.legalMoves(final)).toEqual([]);
     expect(engine.applyMove(final, lastMove)).toBeNull();
   }, 120000);

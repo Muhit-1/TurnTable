@@ -1,21 +1,7 @@
-import { BoardFrame, GameShell, Scoreboard, TurnBanner } from '../../shared/components';
-import { type Card, cardLabel, SUIT_SYMBOL } from '../../shared/deck';
+import { BackFan, PlayingCard } from '../../shared/cards';
+import { BoardFrame, GameControls, GameShell, Scoreboard, TurnBanner } from '../../shared/components';
 import { useMatch } from '../../shared/useMatch';
 import { warEngine } from './engine';
-
-function CardView({ card }: { card: Card }) {
-  const red = card.suit === 'hearts' || card.suit === 'diamonds';
-  return (
-    <div
-      role="img"
-      aria-label={`${card.rank} of ${card.suit}`}
-      className={`pcard card-flip w-20 h-28 flex flex-col items-center justify-center text-2xl font-bold ${red ? 'text-red-600' : 'text-neutral-900'}`}
-    >
-      <span>{cardLabel(card).slice(0, -1)}</span>
-      <span>{SUIT_SYMBOL[card.suit]}</span>
-    </div>
-  );
-}
 
 export default function War() {
   const m = useMatch(warEngine, { persistId: 'war' });
@@ -41,19 +27,34 @@ export default function War() {
       </TurnBanner>
 
       <BoardFrame>
-        <div className="board-paper flex flex-col items-center gap-3 p-5">
-          <div className="flex gap-10 items-center min-h-28">
+        <div className="war-table board-paper">
+          <div className="war-side">
+            <span className="seat-name">
+              {names[2]} · {state.piles[2].length}
+            </span>
+            <BackFan count={Math.ceil(state.piles[2].length / 4)} max={8} />
+          </div>
+          <div className="war-battle">
             {last ? (
               <>
-                <CardView key={`a${state.flips}`} card={last.c1} />
-                <span className="font-semibold text-amber-900/70">vs</span>
-                <CardView key={`b${state.flips}`} card={last.c2} />
+                <PlayingCard
+                  key={`a${state.flips}`}
+                  card={last.c1}
+                  className={`big card-flip${last.winner === 1 ? ' won' : ''}`}
+                />
+                <b className="war-vs">{last.wars ? `war ×${last.wars}` : 'vs'}</b>
+                <PlayingCard
+                  key={`b${state.flips}`}
+                  card={last.c2}
+                  className={`big card-flip${last.winner === 2 ? ' won' : ''}`}
+                />
               </>
             ) : (
-              <span className="text-neutral-500">Two piles of 26 cards, face down.</span>
+              <p className="table-news">
+                Each player has a face-down pile of 26 cards. Flip: the higher card takes both.
+              </p>
             )}
           </div>
-
           <button
             type="button"
             className="px-6 py-3 rounded border bg-neutral-900 text-white disabled:opacity-40"
@@ -62,11 +63,21 @@ export default function War() {
           >
             Flip
           </button>
+          <div className="war-side">
+            <BackFan count={Math.ceil(state.piles[1].length / 4)} max={8} />
+            <span className="seat-name">
+              {names[1]} · {state.piles[1].length}
+            </span>
+          </div>
         </div>
       </BoardFrame>
-      <button type="button" className="px-4 py-2 rounded border bg-white" onClick={game.reset}>
-        New game
-      </button>
+      <GameControls
+        canUndo={game.canUndo}
+        canRedo={game.canRedo}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={game.reset}
+      />
     </GameShell>
   );
 }

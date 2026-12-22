@@ -1018,12 +1018,11 @@ fieldset.seg {
 .player .pname {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* long names wrap onto a second line rather than being cut off */
+  overflow-wrap: anywhere;
   font-weight: 700;
-  font-size: 1.45rem;
-  line-height: 1.15;
+  font-size: 1.3rem;
+  line-height: 1.2;
   font-variation-settings:
     "BNCE" 40,
     "INFM" 70,
@@ -1940,18 +1939,262 @@ fieldset.seg {
     inset 0 0 0 4.5px var(--sheet);
 }
 
-/* ---- Ludo: pawns (a round head on a flared body), cut out of each player's colour ---- */
-[data-game="ludo"] .board-frame span.rounded-full.border-2 {
+/* ---- Ludo: the cross-shaped board, four yards, home columns, stars on the safe squares, pawns ---- */
+.ludo-board {
+  --ludo-red: #e0463c;
+  --ludo-green: #2f9a5c;
+  --ludo-yellow: #e6b400;
+  --ludo-blue: #2f63c9;
+  --cell: 2.4rem;
+  display: grid;
+  grid-template-columns: repeat(15, var(--cell));
+  grid-template-rows: repeat(15, var(--cell));
+  border: 3px solid var(--graphite);
+  background: var(--sheet);
+}
+.ludo-board .red {
+  --c: var(--ludo-red);
+}
+.ludo-board .green {
+  --c: var(--ludo-green);
+}
+.ludo-board .yellow {
+  --c: var(--ludo-yellow);
+}
+.ludo-board .blue {
+  --c: var(--ludo-blue);
+}
+.ludo-sq {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 1px solid rgb(42 45 54 / 0.55);
+  background: var(--sheet);
+}
+.ludo-sq.lane,
+.ludo-sq.start {
+  background: color-mix(in srgb, var(--c) 78%, white);
+}
+.ludo-sq.start::after,
+.ludo-sq.star::after {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.3rem;
+  line-height: 1;
+  color: rgb(42 45 54 / 0.45);
+  pointer-events: none;
+}
+.ludo-sq.star::after {
+  content: "★";
+}
+.ludo-sq.start::after {
+  content: "➜";
+  color: rgb(255 255 255 / 0.85);
+}
+.ludo-sq:has(.pawn)::after {
+  opacity: 0.35;
+}
+.ludo-yard {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--c);
+  border: 1px solid var(--graphite);
+}
+.ludo-yard.unused {
+  background: repeating-linear-gradient(
+    -48deg,
+    color-mix(in srgb, var(--c) 45%, white) 0 2px,
+    var(--sheet) 2px 7px
+  );
+}
+.ludo-yard.turn {
+  box-shadow: inset 0 0 0 4px var(--marker);
+}
+.ludo-nest {
+  display: grid;
+  grid-template-columns: repeat(2, calc(var(--cell) * 1.25));
+  grid-template-rows: repeat(2, calc(var(--cell) * 1.25));
+  gap: calc(var(--cell) * 0.35);
+  padding: calc(var(--cell) * 0.45);
+  border: 2px solid var(--graphite);
+  border-radius: 6px;
+  background: var(--sheet);
+}
+.ludo-nest .spot,
+.ludo-nest .pawn {
+  place-self: center;
+}
+.ludo-nest .spot {
+  width: calc(var(--cell) * 0.95);
+  height: calc(var(--cell) * 0.95);
+  border: 2px dashed color-mix(in srgb, var(--c) 70%, var(--graphite));
+  border-radius: 50%;
+}
+.ludo-name {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--cell) * 0.18);
+  max-width: 92%;
+  transform: translateX(-50%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 0.5rem;
+  border-radius: 999px;
+  background: var(--sheet);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.ludo-centre {
+  position: relative;
+  border: 1px solid var(--graphite);
+  background: conic-gradient(
+    from -45deg,
+    var(--ludo-green) 0 25%,
+    var(--ludo-yellow) 0 50%,
+    var(--ludo-blue) 0 75%,
+    var(--ludo-red) 0 100%
+  );
+}
+.home-count {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border: 2px solid var(--graphite);
+  border-radius: 50%;
+  background: var(--sheet);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.home-count.red {
+  left: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.home-count.green {
+  top: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.home-count.yellow {
+  right: 6%;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.home-count.blue {
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+/* a pawn: round head on a flared body, in its colour with a pen outline */
+.pawn {
   --pawn: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24'%3E%3Ccircle cx='10' cy='6' r='5.4'/%3E%3Cpath d='M6 10h8l4 11.4a1.6 1.6 0 0 1-1.5 2.1h-13A1.6 1.6 0 0 1 2 21.4z'/%3E%3C/svg%3E");
-  width: 1.3rem;
-  height: 1.56rem;
+  position: relative;
+  z-index: 1;
+  flex: none;
+  width: calc(var(--cell) * 0.7);
+  height: calc(var(--cell) * 0.84);
+  padding: 0;
   border: 0;
-  border-radius: 0;
-  align-items: flex-end;
-  padding-bottom: 0.08rem;
-  font-size: 0.62rem;
+  background: var(--graphite);
   -webkit-mask: var(--pawn) center / contain no-repeat;
   mask: var(--pawn) center / contain no-repeat;
+  cursor: default;
+}
+.pawn::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: var(--c);
+  -webkit-mask: var(--pawn) center / contain no-repeat;
+  mask: var(--pawn) center / contain no-repeat;
+}
+.ludo-sq.many .pawn {
+  width: calc(var(--cell) * 0.46);
+  height: calc(var(--cell) * 0.55);
+}
+/* two of one colour on a square: a pair (জোড়), drawn with a white band */
+.pawn.paired::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 58%;
+  height: 14%;
+  background: var(--sheet);
+}
+.pawn.can {
+  cursor: pointer;
+  animation: pawn-hop 0.9s ease-in-out infinite;
+  background: var(--graphite);
+  filter: drop-shadow(0 0 3px var(--marker)) drop-shadow(0 0 2px var(--marker));
+}
+.pawn.chosen {
+  animation: none;
+  transform: translateY(-12%) scale(1.12);
+}
+.pawn:focus-visible {
+  outline: none;
+  filter: drop-shadow(0 0 0 var(--blue)) drop-shadow(0 0 4px var(--blue));
+}
+@keyframes pawn-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14%);
+  }
+}
+.tok.lr,
+.tok.lg,
+.tok.ly,
+.tok.lb {
+  --pen: var(--graphite);
+  border-radius: 50% 50% 30% 30%;
+}
+.tok.lr {
+  background: #e0463c;
+}
+.tok.lg {
+  background: #2f9a5c;
+}
+.tok.ly {
+  background: #e6b400;
+}
+.tok.lb {
+  background: #2f63c9;
+}
+
+/* dice and the roll button, the same in every dice game */
+.dice-tray {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.8rem;
+}
+.dice-tray .dice {
+  display: flex;
+  gap: 0.5rem;
+  min-height: 3rem;
+  align-items: center;
+}
+.dice-tray .no-dice {
+  color: var(--soft);
+  font-size: 0.95rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pawn.can {
+    animation: none;
+  }
 }
 
 /* ---- Snakes and Ladders: the snakes and the ladders are drawn across the squares ---- */
@@ -1999,6 +2242,301 @@ fieldset.seg {
 }
 .snl-snake .eye {
   fill: #fff;
+}
+
+/* ==========================================================================================================
+   More than two seats: markers for seats 3 and 4, and their colours
+   ========================================================================================================== */
+.player[data-tok="p3"] {
+  --pen: #1b8a6b;
+  --tint: #d9f2e9;
+}
+.player[data-tok="p4"] {
+  --pen: #a87400;
+  --tint: #fff0b8;
+}
+.tok.p3 {
+  background: var(--pen);
+  border-radius: 2px;
+  clip-path: polygon(50% 4%, 96% 92%, 4% 92%);
+  border: 0;
+}
+.tok.p4 {
+  background: var(--pen);
+  border-radius: 3px;
+  transform: rotate(45deg) scale(0.82);
+}
+.gem.aquamarine::after {
+  inset: 30%;
+  border-radius: 2px;
+}
+.pcard-rose,
+.pcard-sky {
+  border: 2px solid var(--graphite);
+  border-radius: 8px 10px 7px 11px;
+  box-shadow: 2px 3px 0 rgb(42 45 54 / 0.18);
+}
+.pcard-rose {
+  background: #f8d3d9;
+}
+.pcard-sky {
+  background: #d3e2f8;
+}
+.seat-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+.seat-list li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+/* ==========================================================================================================
+   Card tables (Uno-style, Go Fish): the other players along the top, the pile in the middle, your hand below
+   ========================================================================================================== */
+.uno-table,
+.cards-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  width: min(44rem, 88vw);
+  padding: 1.25rem;
+}
+.uno-others,
+.table-others {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.95rem;
+}
+.uno-others li,
+.table-others li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.7rem;
+  border: 2px solid transparent;
+  border-radius: var(--wob);
+}
+.uno-others li.turn,
+.table-others li.turn {
+  border-color: var(--graphite);
+  background: var(--marker);
+}
+.uno-backs {
+  display: inline-flex;
+}
+.uno-backs i {
+  width: 0.9rem;
+  height: 1.3rem;
+  margin-left: -0.45rem;
+  border: 1.5px solid var(--blue);
+  border-radius: 3px;
+  background: repeating-linear-gradient(-48deg, var(--blue) 0 1.2px, var(--blue-tint) 1.2px 4px);
+}
+.uno-backs i:first-child {
+  margin-left: 0;
+}
+.uno-flag {
+  padding: 0 0.4rem;
+  border: 2px solid var(--red);
+  border-radius: 999px;
+  color: var(--red);
+  font-size: 0.8rem;
+}
+.uno-centre {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+}
+.uno-pile {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  font-size: 1rem;
+  color: var(--soft);
+}
+.uno-status {
+  display: grid;
+  gap: 0.35rem;
+  justify-items: start;
+}
+/* a card: white oval on a coloured face, the value in pen */
+.uno-card {
+  --face: var(--graphite);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 3.6rem;
+  height: 5.2rem;
+  padding: 0;
+  border: 2px solid var(--graphite);
+  border-radius: 8px;
+  background: var(--face);
+  box-shadow: 2px 3px 0 rgb(42 45 54 / 0.18);
+  font: inherit;
+  cursor: default;
+}
+.uno-card::before {
+  content: "";
+  position: absolute;
+  inset: 18% 12%;
+  border-radius: 50%;
+  background: var(--sheet);
+  transform: rotate(-24deg);
+}
+.uno-card b {
+  position: relative;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--face);
+}
+.uno-card.red {
+  --face: #d5332a;
+}
+.uno-card.yellow {
+  --face: #d9a400;
+}
+.uno-card.green {
+  --face: #1b8a5c;
+}
+.uno-card.blue {
+  --face: #1f47c4;
+}
+.uno-card.wild {
+  --face: var(--graphite);
+  background: conic-gradient(#d5332a 0 25%, #d9a400 0 50%, #1b8a5c 0 75%, #1f47c4 0);
+}
+.uno-card.wild b {
+  color: var(--graphite);
+}
+.uno-card.back {
+  background: repeating-linear-gradient(-48deg, var(--blue) 0 1.4px, var(--blue-tint) 1.4px 5px);
+  border-color: var(--blue);
+}
+.uno-card.back::before {
+  display: none;
+}
+.uno-card.lit {
+  cursor: pointer;
+  transform: translateY(-0.35rem);
+  box-shadow:
+    0 0 0 3px var(--marker),
+    2px 5px 0 rgb(42 45 54 / 0.25);
+}
+.uno-card.lit:hover {
+  transform: translateY(-0.55rem) rotate(-2deg);
+}
+.uno-colour {
+  padding: 0.15rem 0.8rem;
+  border: 2px solid var(--graphite);
+  border-radius: 999px;
+  font-weight: 700;
+  color: #fff;
+  text-transform: capitalize;
+}
+.uno-colour.red,
+.uno-swatch.red {
+  background: #d5332a;
+}
+.uno-colour.yellow,
+.uno-swatch.yellow {
+  background: #d9a400;
+  color: var(--graphite);
+}
+.uno-colour.green,
+.uno-swatch.green {
+  background: #1b8a5c;
+}
+.uno-colour.blue,
+.uno-swatch.blue {
+  background: #1f47c4;
+}
+.uno-hand-area,
+.hand-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+}
+.uno-hand,
+.hand-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  max-width: 100%;
+  padding-top: 0.4rem;
+}
+.uno-choose,
+.ask-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  max-width: 36rem;
+  text-align: center;
+  font-size: 0.95rem;
+}
+.uno-swatch {
+  min-width: 4.5rem;
+  padding: 0.35rem 0.8rem;
+  border: 2px solid var(--graphite);
+  border-radius: var(--wob);
+  color: #fff;
+  font-weight: 700;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+.ask-who,
+.ask-ranks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  width: 100%;
+}
+/* a playing card from a standard deck */
+.playing-card {
+  display: inline-grid;
+  place-items: center;
+  width: 2.8rem;
+  height: 3.9rem;
+  border: 2px solid var(--graphite);
+  border-radius: 6px;
+  background: var(--sheet);
+  box-shadow: 1px 2px 0 rgb(42 45 54 / 0.18);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--graphite);
+}
+.playing-card.red {
+  color: var(--red);
+}
+@media (max-width: 560px) {
+  .uno-card {
+    width: 3rem;
+    height: 4.4rem;
+  }
+  .uno-card b {
+    font-size: 1.1rem;
+  }
 }
 
 /* ==========================================================================================================
@@ -2314,8 +2852,10 @@ button.award-card {
     gap: 0.4rem 0.7rem;
     max-height: 36dvh;
   }
-  .ts-center {
+  .ts-center-col {
     order: 2;
+  }
+  .ts-center {
     padding: 12px 8px;
   }
   .ts-panel.controls {
@@ -2469,5 +3009,1260 @@ button.award-card {
   .ts-panel.right {
     max-height: none;
     overflow: visible;
+  }
+}
+
+/* ==========================================================================================================
+   Readable text inside a scaled board. On a small screen the whole board is scaled down to fit (--fit is the
+   scale, set by useFit). Text inside it is enlarged by the same factor, so it never ends up smaller than about
+   11-13px on screen, however small the board gets.
+   ========================================================================================================== */
+.ts-fit {
+  --fit: 1;
+}
+.ts-fit .plaque {
+  font-size: max(0.85rem, calc(12px / var(--fit)));
+}
+.ts-fit .ludo-name {
+  font-size: max(0.8rem, calc(12px / var(--fit)));
+}
+.ts-fit .home-count {
+  font-size: max(0.85rem, calc(12px / var(--fit)));
+}
+.ts-fit .board-frame .text-xs {
+  font-size: max(0.75rem, calc(11px / var(--fit)));
+}
+.ts-fit .board-frame .text-sm {
+  font-size: max(0.875rem, calc(12px / var(--fit)));
+}
+.ts-fit .board-frame :is([class*="text-[9px]"], [class*="text-[10px]"]) {
+  font-size: max(10px, calc(10.5px / var(--fit)));
+}
+.ts-fit .board-frame :is(.sc-tw, .sc-dw, .sc-tl, .sc-dl) {
+  font-size: max(0.6rem, calc(10px / var(--fit)));
+  letter-spacing: -0.04em;
+}
+.ts-fit .pass-gate,
+.ts-fit .board-frame :is(button.bg-neutral-900, button.border, input) {
+  font-size: max(1rem, calc(14px / var(--fit)));
+}
+.ts-fit .pass-gate .text-sm {
+  font-size: max(0.875rem, calc(13px / var(--fit)));
+}
+.ts-fit .uno-pile small {
+  font-size: max(0.9rem, calc(12px / var(--fit)));
+}
+/* prompts inside a board wrap instead of pushing the board wider than the screen */
+.ts-fit .board-frame :is(p, .pass-gate, .text-sm) {
+  max-width: 18em;
+  overflow-wrap: break-word;
+}
+.ts-fit
+  :is(.uno-others, .table-others, .uno-status, .uno-choose, .ask-row, .hand-area > p, .uno-hand-area > p) {
+  font-size: max(0.95rem, calc(13px / var(--fit)));
+}
+@media (max-width: 560px) {
+  .uno-table,
+  .cards-table {
+    width: 21rem;
+    padding: 0.75rem;
+  }
+}
+fieldset.ask-who {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+/* ---- the centre column: the board, and under it a hand or a rack when a game has one ---- */
+.ts-center-col {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ts-center-col > .ts-center {
+  flex: 1 1 auto;
+}
+.ts-below {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 0 0.5rem 0.75rem;
+}
+.below-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  max-width: 46rem;
+}
+
+/* ---- drag and drop ---- */
+.drag-ghost {
+  position: fixed;
+  z-index: 200;
+  pointer-events: none;
+  transform: translate(-50%, -60%) rotate(-4deg) scale(1.08);
+  filter: drop-shadow(3px 6px 4px rgb(42 45 54 / 0.3));
+}
+[data-drag] {
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-drag]:active {
+  cursor: grabbing;
+}
+.is-dragging {
+  opacity: 0.3;
+}
+[data-drop].drop-over {
+  outline: 3px dashed var(--blue);
+  outline-offset: -3px;
+  background-color: rgb(255 231 92 / 0.55);
+}
+
+/* ==========================================================================================================
+   Playing cards (Go Fish, War): corner indices, pips, framed court cards; and the card back
+   ========================================================================================================== */
+.pc-card {
+  --w: 4.2rem;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--w);
+  height: calc(var(--w) * 1.4);
+  border: 2px solid var(--graphite);
+  border-radius: calc(var(--w) * 0.12);
+  background: var(--sheet);
+  color: var(--graphite);
+  box-shadow: 1px 3px 0 rgb(42 45 54 / 0.2);
+  font-weight: 800;
+  line-height: 1;
+}
+.pc-card.red {
+  color: var(--red);
+}
+.pc-card.mini {
+  --w: 2.3rem;
+}
+.pc-card.big {
+  --w: 6.4rem;
+}
+.pc-card.won {
+  box-shadow:
+    0 0 0 4px var(--marker),
+    2px 5px 0 rgb(42 45 54 / 0.25);
+}
+.pc-corner {
+  position: absolute;
+  display: grid;
+  justify-items: center;
+  font-size: calc(var(--w) * 0.24);
+  letter-spacing: -0.04em;
+}
+.pc-corner i {
+  font-style: normal;
+  font-size: 0.9em;
+}
+.pc-corner.tl {
+  left: 6%;
+  top: 4%;
+}
+.pc-corner.br {
+  right: 6%;
+  bottom: 4%;
+  rotate: 180deg;
+}
+.pc-card.mini .pc-corner.br,
+.pc-card.mini .pc-pips {
+  display: none;
+}
+.pc-card.mini .pc-court {
+  font-size: calc(var(--w) * 0.42);
+}
+.pc-pips {
+  position: absolute;
+  inset: 12% 20%;
+}
+.pc-pips i {
+  position: absolute;
+  font-style: normal;
+  font-size: calc(var(--w) * 0.2);
+  translate: -50% -50%;
+}
+.pc-court {
+  position: absolute;
+  inset: 18% 18%;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  border: 1.5px solid currentColor;
+  border-radius: 4px;
+  font-size: calc(var(--w) * 0.36);
+  background: repeating-linear-gradient(-48deg, transparent 0 4px, rgb(42 45 54 / 0.07) 4px 5px);
+}
+.pc-court i {
+  font-style: normal;
+  font-size: 0.6em;
+}
+.pc-court.ace {
+  border: 0;
+  background: none;
+  font-size: calc(var(--w) * 0.6);
+}
+.pc-card.back {
+  background:
+    radial-gradient(circle at 50% 50%, var(--sheet) 0 22%, transparent 23%),
+    repeating-linear-gradient(-48deg, var(--blue) 0 1.4px, var(--blue-tint) 1.4px 5px);
+  border-color: var(--blue);
+}
+.back-fan {
+  display: inline-flex;
+  align-items: flex-end;
+  padding: 0 0.6rem;
+}
+.back-fan .pc-card {
+  transform-origin: 50% 120%;
+}
+
+/* ==========================================================================================================
+   The round table: a round mat, the other players round the rim, the piles in the middle
+   ========================================================================================================== */
+.round-table {
+  position: relative;
+  width: 40rem;
+  height: 27rem;
+  max-width: 100%;
+}
+.round-felt {
+  position: absolute;
+  inset: 3.2rem 1rem 0.5rem;
+  border: 3px solid var(--graphite);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(255 255 255 / 0.55), transparent 65%),
+    repeating-radial-gradient(ellipse at 50% 50%, transparent 0 14px, rgb(42 45 54 / 0.05) 14px 15px), #d9eedd;
+  box-shadow:
+    inset 0 0 0 10px #b9dcc1,
+    inset 0 0 0 12px var(--graphite),
+    3px 6px 0 rgb(42 45 54 / 0.12);
+}
+.round-table.uno .round-felt {
+  background:
+    radial-gradient(ellipse at 50% 45%, rgb(255 255 255 / 0.45), transparent 65%),
+    repeating-radial-gradient(ellipse at 50% 50%, transparent 0 14px, rgb(42 45 54 / 0.05) 14px 15px),
+    var(--table-tint, #f4ead2);
+  transition: box-shadow 0.3s ease;
+}
+.round-table.uno.red {
+  --table-tint: #f9dcd8;
+  --ring: #d5332a;
+}
+.round-table.uno.yellow {
+  --table-tint: #fbefc4;
+  --ring: #d9a400;
+}
+.round-table.uno.green {
+  --table-tint: #d7efe1;
+  --ring: #1b8a5c;
+}
+.round-table.uno.blue {
+  --table-tint: #dbe4fa;
+  --ring: #1f47c4;
+}
+.round-table.uno .round-felt {
+  box-shadow:
+    inset 0 0 0 10px var(--ring, #b9dcc1),
+    inset 0 0 0 12px var(--graphite),
+    3px 6px 0 rgb(42 45 54 / 0.12);
+}
+.table-seat {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.6rem 0.5rem;
+  border: 2px solid transparent;
+  border-radius: 14px 18px 12px 20px;
+  background: rgb(255 254 248 / 0.92);
+  font: inherit;
+  color: var(--graphite);
+  transition:
+    transform 0.15s ease,
+    border-color 0.2s ease;
+}
+.table-seat.top {
+  top: 0;
+  left: 50%;
+  translate: -50% 0;
+}
+.table-seat.tl {
+  top: 0.3rem;
+  left: 12%;
+}
+.table-seat.tr {
+  top: 0.3rem;
+  right: 12%;
+}
+.table-seat.left {
+  top: 42%;
+  left: 0;
+}
+.table-seat.right {
+  top: 42%;
+  right: 0;
+}
+.table-seat.active {
+  border-color: var(--graphite);
+  box-shadow: 0 0 0 4px var(--marker);
+}
+.table-seat.pickable {
+  cursor: pointer;
+  border-color: var(--blue);
+  border-style: dashed;
+}
+.table-seat.pickable:hover {
+  transform: scale(1.05) rotate(-1deg);
+}
+.seat-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.table-centre {
+  position: absolute;
+  inset: 6.8rem 4rem 2rem;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 0.6rem;
+  text-align: center;
+}
+.table-news {
+  margin: 0;
+  max-width: 22rem;
+  padding: 0.3rem 0.8rem;
+  border-radius: 999px;
+  background: rgb(255 254 248 / 0.85);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+/* Go Fish: the pond of face-down cards, and the books each player has made */
+.pond {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 10rem;
+  height: 6rem;
+  border: 2.5px solid #2b6fa8;
+  border-radius: 50%;
+  background: repeating-radial-gradient(ellipse at 40% 45%, #bfe0f5 0 6px, #a6d1ee 6px 9px);
+}
+.pond .pond-card {
+  position: absolute;
+}
+.pond b {
+  position: relative;
+  z-index: 1;
+  padding: 0 0.5rem;
+  border: 2px solid var(--graphite);
+  border-radius: 999px;
+  background: var(--sheet);
+  font-size: 1rem;
+}
+.fish-books {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 11rem;
+}
+.fish-book .pc-card {
+  box-shadow:
+    2px 2px 0 var(--sheet),
+    2px 2px 0 1.5px var(--graphite),
+    4px 4px 0 var(--sheet),
+    4px 4px 0 5.5px var(--graphite);
+}
+
+/* your hand, under the board */
+.hand-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.hand-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  text-align: center;
+}
+.rank-groups {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem 0.9rem;
+}
+.rank-group {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  padding: 0.4rem 0.5rem 0.3rem;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: none;
+  font: inherit;
+  color: var(--graphite);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.rank-group:hover:not(:disabled) {
+  transform: translateY(-0.3rem);
+}
+.rank-group.chosen {
+  border-color: var(--graphite);
+  background: var(--marker);
+  transform: translateY(-0.4rem);
+}
+.rank-group:disabled {
+  cursor: default;
+}
+.rank-fan {
+  display: inline-flex;
+}
+.rank-fan .pc-card + .pc-card {
+  margin-left: -2.6rem;
+}
+.rank-fan .pc-card {
+  transform-origin: 50% 110%;
+}
+.rank-tag {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.ask-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+/* War */
+.war-table {
+  display: grid;
+  justify-items: center;
+  gap: 1rem;
+  padding: 1.2rem 2rem;
+  min-width: 26rem;
+}
+.war-side {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.war-battle {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 9.5rem;
+}
+.war-vs {
+  font-size: 1.3rem;
+}
+
+/* ==========================================================================================================
+   Uno-style: cards with a tilted white oval, the deck and the discard pile in the middle of a round table
+   ========================================================================================================== */
+.uno-card {
+  --w: 4.4rem;
+  width: var(--w);
+  height: calc(var(--w) * 1.45);
+  border: 3px solid var(--sheet);
+  border-radius: calc(var(--w) * 0.14);
+  outline: 2px solid var(--graphite);
+  box-shadow: 2px 4px 0 rgb(42 45 54 / 0.25);
+  overflow: hidden;
+}
+.uno-card::before {
+  display: none;
+}
+.uno-card.is-wild {
+  background: #22252d;
+}
+.uno-card.is-wild.red,
+.uno-card.is-wild.yellow,
+.uno-card.is-wild.green,
+.uno-card.is-wild.blue {
+  background: #22252d;
+  box-shadow:
+    inset 0 0 0 4px var(--face),
+    2px 4px 0 rgb(42 45 54 / 0.25);
+}
+.uno-oval {
+  position: absolute;
+  inset: 16% 10%;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--sheet);
+  transform: rotate(-28deg);
+}
+.uno-oval b {
+  display: grid;
+  place-items: center;
+  transform: rotate(28deg);
+  font-size: calc(var(--w) * 0.44);
+  font-weight: 800;
+  color: var(--face);
+  -webkit-text-stroke: 1px var(--graphite);
+}
+.uno-card.is-wild .uno-oval {
+  background: conic-gradient(from 45deg, #d5332a 0 25%, #1f47c4 0 50%, #1b8a5c 0 75%, #e0ad00 0);
+}
+.uno-card.is-wild .uno-oval b {
+  color: var(--sheet);
+}
+.uno-corner {
+  position: absolute;
+  font-style: normal;
+  font-weight: 800;
+  font-size: calc(var(--w) * 0.2);
+  color: var(--sheet);
+  line-height: 1;
+}
+.uno-corner.tl {
+  left: 8%;
+  top: 5%;
+}
+.uno-corner.br {
+  right: 8%;
+  bottom: 5%;
+  rotate: 180deg;
+}
+.uno-sym {
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.uno-sym.wild {
+  stroke: none;
+}
+.uno-card.back {
+  background: radial-gradient(ellipse 34% 46% at 50% 50%, #d5332a 0 96%, transparent 100%), #22252d;
+}
+.uno-centre {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  justify-items: center;
+  gap: 0.6rem 2rem;
+}
+.uno-centre .uno-colour {
+  grid-column: 1 / -1;
+}
+.uno-dir {
+  position: absolute;
+  inset: -1.6rem -2.6rem;
+  border: 2.5px dashed rgb(42 45 54 / 0.35);
+  border-radius: 50%;
+  pointer-events: none;
+}
+.uno-dir::after {
+  content: "➜";
+  position: absolute;
+  top: -0.9rem;
+  left: 50%;
+  translate: -50% 0;
+  font-size: 1.4rem;
+  color: rgb(42 45 54 / 0.55);
+}
+.uno-dir.ccw::after {
+  rotate: 180deg;
+}
+.uno-deck {
+  position: relative;
+  display: grid;
+  width: 4.6rem;
+  height: 6.8rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+}
+.uno-deck .uno-card {
+  position: absolute;
+  inset: 0;
+}
+.uno-deck .uno-card:nth-child(2) {
+  translate: 2px -2px;
+}
+.uno-deck .uno-card:nth-child(3) {
+  translate: 4px -4px;
+}
+.uno-deck small {
+  position: absolute;
+  left: 50%;
+  bottom: -1.4rem;
+  translate: -50% 0;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.uno-deck.can {
+  cursor: pointer;
+  animation: pawn-hop 1s ease-in-out infinite;
+}
+.uno-discard {
+  position: relative;
+  width: 4.6rem;
+  height: 6.8rem;
+  border-radius: 10px;
+}
+.uno-discard .uno-card {
+  position: absolute;
+  inset: 0;
+}
+.uno-hand {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+  padding: 0.6rem 0.5rem 0.2rem;
+}
+.uno-hand .uno-card {
+  margin: 0 -0.45rem 0.4rem;
+  transform-origin: 50% 120%;
+}
+.uno-card.lit {
+  translate: 0 -0.5rem;
+  box-shadow:
+    0 0 0 3px var(--marker),
+    2px 6px 0 rgb(42 45 54 / 0.3);
+}
+.uno-card.lit:hover {
+  translate: 0 -0.9rem;
+  z-index: 2;
+}
+.uno-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.uno-call {
+  min-width: 7rem;
+  padding: 0.5rem 1.2rem;
+  border: 3px solid var(--graphite);
+  border-radius: 50% / 40%;
+  background: var(--sheet);
+  color: #d5332a;
+  font: inherit;
+  font-size: 1.15rem;
+  font-weight: 800;
+  rotate: -6deg;
+  cursor: pointer;
+}
+.uno-call.on {
+  background: #d5332a;
+  color: var(--sheet);
+}
+.uno-flag {
+  padding: 0 0.5rem;
+  border: 2px solid #d5332a;
+  border-radius: 999px;
+  background: var(--sheet);
+  color: #d5332a;
+  font-size: 0.9rem;
+  rotate: -6deg;
+}
+
+/* ==========================================================================================================
+   Scrabble-style: the board, letter tiles, and the rack under the board
+   ========================================================================================================== */
+.sc-board {
+  display: grid;
+  grid-template-columns: repeat(15, 2.3rem);
+  grid-auto-rows: 2.3rem;
+  gap: 2px;
+  padding: 3px;
+  background: #c9b48a;
+  border-radius: 4px;
+}
+.sc-square {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.sc-star {
+  font-size: 1.2rem;
+  color: #8a1c14;
+}
+.sc-tile {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(160deg, #fbecc8, #efd59e);
+  box-shadow:
+    inset 0 -3px 0 rgb(122 82 48 / 0.35),
+    0 1px 0 rgb(42 45 54 / 0.4);
+  color: var(--graphite);
+  font: inherit;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.sc-tile sub {
+  position: absolute;
+  right: 0.15rem;
+  bottom: 0.1rem;
+  font-size: 0.55em;
+}
+.sc-tile .blank {
+  color: var(--blue);
+}
+.sc-tile.pending {
+  box-shadow:
+    inset 0 -3px 0 rgb(122 82 48 / 0.35),
+    0 0 0 3px var(--marker),
+    0 0 0 4.5px var(--graphite);
+  animation: piece-pop 0.25s ease both;
+}
+.sc-tile.drag,
+.sc-tile.big {
+  width: 3rem;
+  height: 3rem;
+  font-size: 1.6rem;
+}
+.sc-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.sc-words {
+  margin: 0;
+  min-height: 1.6rem;
+  padding: 0.2rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(255 254 248 / 0.9);
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+}
+.sc-words.ok {
+  color: #1b6b45;
+  background: #d9f2e4;
+}
+.sc-words.bad {
+  color: #8a1c14;
+  background: #fbe1df;
+}
+.sc-rack {
+  display: flex;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 4rem;
+  padding: 0.5rem 0.9rem 0.7rem;
+  border: 2.5px solid #7a5230;
+  border-radius: 6px 6px 14px 14px;
+  background: linear-gradient(#b98955, #8c6038);
+  box-shadow: 3px 5px 0 rgb(42 45 54 / 0.2);
+}
+.sc-rack.drop-over,
+.sc-rack[data-drop].drop-over {
+  outline: 3px dashed var(--blue);
+}
+.sc-tile.used {
+  visibility: hidden;
+}
+.sc-tile.chosen {
+  translate: 0 -0.45rem;
+  box-shadow:
+    inset 0 -3px 0 rgb(122 82 48 / 0.35),
+    0 0 0 3px var(--marker);
+}
+.sc-tile.marked {
+  box-shadow:
+    inset 0 -3px 0 rgb(122 82 48 / 0.35),
+    0 0 0 3px var(--red);
+  translate: 0 -0.3rem;
+}
+.sc-blank {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem;
+  max-width: 30rem;
+  margin: 0;
+  padding: 0.5rem;
+  border: 2px solid var(--graphite);
+  border-radius: var(--wob);
+}
+.sc-blank legend {
+  padding: 0 0.4rem;
+  font-weight: 700;
+}
+.sc-blank button {
+  width: 2rem;
+  height: 2rem;
+  border: 1.5px solid var(--graphite);
+  border-radius: 4px;
+  background: var(--sheet);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.sc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.ts-below :is(button.border, button.bg-neutral-900) {
+  border: 2px solid var(--graphite);
+  border-radius: var(--wob);
+  background: var(--paper);
+  color: var(--graphite);
+  font-weight: 600;
+  box-shadow: var(--lift);
+  cursor: pointer;
+}
+.ts-below button.bg-neutral-900 {
+  background: var(--graphite);
+  color: var(--paper);
+}
+.ts-below button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ==========================================================================================================
+   Quarto: a round board of sixteen spots, the hand-over spot and the bench of pieces under the board
+   ========================================================================================================== */
+.q-board {
+  display: grid;
+  grid-template-columns: repeat(4, 5.2rem);
+  gap: 0.7rem;
+  padding: 1.6rem;
+  border: 3px solid var(--graphite);
+  border-radius: 2.2rem;
+  background: repeating-linear-gradient(-48deg, transparent 0 8px, rgb(42 45 54 / 0.05) 8px 9px), #f3e6c7;
+  box-shadow: inset 0 0 0 8px #e2cfa0;
+}
+.q-spot {
+  display: grid;
+  place-items: center;
+  width: 5.2rem;
+  height: 5.2rem;
+  padding: 0;
+  border: 2.5px solid rgb(42 45 54 / 0.55);
+  border-radius: 50%;
+  background: var(--sheet);
+  cursor: pointer;
+}
+.q-spot:disabled {
+  cursor: default;
+}
+.q-spot .q-piece {
+  width: 4.4rem;
+  height: 4.6rem;
+}
+.q-spot.win {
+  background: var(--marker);
+  border-color: var(--graphite);
+}
+.q-spot:enabled:hover {
+  background: #fff6c4;
+}
+.q-piece {
+  display: block;
+  width: 3.4rem;
+  height: 4.4rem;
+}
+.q-piece.ghost {
+  width: 4.4rem;
+  height: 5.6rem;
+}
+.q-dock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+}
+.q-hand {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 5.4rem;
+  padding: 0.4rem 1rem;
+  border: 2.5px dashed var(--graphite);
+  border-radius: 999px;
+  background: rgb(255 254 248 / 0.9);
+}
+.q-hand-label {
+  font-weight: 700;
+}
+.q-hand-empty {
+  color: var(--soft);
+}
+.q-hand-piece .q-piece {
+  width: 3.8rem;
+  height: 5rem;
+}
+.q-pool {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.4rem;
+  max-width: 40rem;
+}
+.q-pool-piece {
+  padding: 0.1rem;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.q-pool-piece:hover:not(:disabled) {
+  transform: translateY(-0.3rem);
+  border-color: var(--graphite);
+  background: var(--marker);
+}
+.q-pool-piece:disabled {
+  cursor: default;
+  opacity: 0.75;
+}
+.q-key {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 0.95rem;
+  text-align: center;
+  color: var(--soft);
+}
+
+/* ==========================================================================================================
+   Drawn pictures: Rock Paper Scissors hands, Memory cards
+   ========================================================================================================== */
+.doodle {
+  display: block;
+}
+.rps-board {
+  display: grid;
+  justify-items: center;
+  gap: 1.2rem;
+  padding: 1.4rem 1.8rem;
+}
+.rps-choices {
+  display: flex;
+  gap: 1rem;
+}
+.rps-choice {
+  display: grid;
+  justify-items: center;
+  gap: 0.2rem;
+  width: 7.5rem;
+  padding: 0.6rem 0.4rem 0.5rem;
+  border: 2.5px solid var(--graphite);
+  border-radius: 14px 18px 12px 20px;
+  background: var(--sheet);
+  box-shadow: 2px 4px 0 rgb(42 45 54 / 0.15);
+  font: inherit;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--graphite);
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+.rps-choice .hand {
+  width: 5rem;
+  height: 5.6rem;
+}
+.rps-choice:hover:not(:disabled) {
+  transform: translateY(-0.4rem) rotate(-3deg);
+  background: #fff6c4;
+}
+.rps-choice:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.rps-result {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+}
+.rps-throw {
+  display: grid;
+  justify-items: center;
+  padding: 0.3rem;
+  border-radius: 12px;
+}
+.rps-throw .hand {
+  width: 4.6rem;
+  height: 5.2rem;
+}
+.rps-throw .flip {
+  scale: -1 1;
+}
+.rps-throw.won {
+  background: var(--marker);
+}
+.rps-throw small {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.mem-card {
+  display: grid;
+  place-items: center;
+  height: 5.6rem;
+  padding: 0.4rem;
+}
+.mem-card .picture {
+  width: 3.8rem;
+  height: 3.8rem;
+}
+
+/* ==========================================================================================================
+   Small screens for the new tables
+   ========================================================================================================== */
+@media (max-width: 560px) {
+  .round-table {
+    width: 24rem;
+    height: 25rem;
+  }
+  .round-felt {
+    inset: 3.6rem 0.2rem 0.2rem;
+  }
+  .table-seat.left,
+  .table-seat.right {
+    top: 30%;
+  }
+  .table-centre {
+    inset: 7rem 2.2rem 1.6rem;
+  }
+  .uno-centre {
+    gap: 0.5rem 1.2rem;
+  }
+  .uno-card {
+    --w: 3.6rem;
+  }
+  .rank-fan .pc-card + .pc-card {
+    margin-left: -3rem;
+  }
+  .pc-card {
+    --w: 3.6rem;
+  }
+  .pc-card.mini {
+    --w: 2rem;
+  }
+  .sc-tile.big {
+    width: 2.5rem;
+    height: 2.6rem;
+    font-size: 1.3rem;
+  }
+  .sc-rack {
+    gap: 0.2rem;
+    padding: 0.4rem 0.5rem 0.6rem;
+  }
+  .rps-choice {
+    width: 5.6rem;
+  }
+  .rps-choice .hand {
+    width: 4rem;
+    height: 4.4rem;
+  }
+}
+/* table labels stay readable when the table is scaled down */
+.ts-fit :is(.seat-name, .table-news, .uno-deck small, .pond b, .war-vs) {
+  font-size: max(0.95rem, calc(13px / var(--fit)));
+}
+/* Quarto: a compact bench, so the board keeps the room */
+.q-pool {
+  max-width: 58rem;
+}
+.q-pool .q-piece {
+  width: 2.8rem;
+  height: 3.6rem;
+}
+.q-dock {
+  gap: 0.4rem;
+}
+.q-hand {
+  min-height: 4.4rem;
+  padding: 0.2rem 1rem;
+}
+.q-hand-piece .q-piece {
+  width: 3.2rem;
+  height: 4.2rem;
+}
+.q-key {
+  font-size: 0.85rem;
+}
+
+/* ==========================================================================================================
+   Battleship: a pencilled sea chart with A–J / 1–10, grey hulls with pointed bows, pen marks for shots
+   ========================================================================================================== */
+.bs-board {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8rem;
+}
+.bs-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.bs-seas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1.6rem;
+}
+.bs-grid-wrap {
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+}
+.bs-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+.bs-grid {
+  display: grid;
+  grid-auto-rows: 2.2rem;
+  grid-template-rows: 1.3rem;
+}
+.bs-label {
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--soft);
+}
+.bs-cell-slot {
+  box-shadow: inset -1px -1px 0 rgb(31 71 140 / 0.3);
+  background: repeating-linear-gradient(170deg, transparent 0 7px, rgb(31 71 196 / 0.09) 7px 8.5px), #e4f0fb;
+}
+.bs-cell {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: default;
+}
+.bs-cell:enabled {
+  cursor: crosshair;
+}
+.bs-cell.target:enabled:hover {
+  background: rgb(255 214 0 / 0.45);
+}
+.bs-cell.hull {
+  margin: 0;
+  background: repeating-linear-gradient(-48deg, #8a93a3 0 2px, #a9b0bc 2px 5px);
+  border-block: 2px solid var(--graphite);
+}
+.bs-cell.hull.down {
+  border-block: 0;
+  border-inline: 2px solid var(--graphite);
+}
+.bs-cell.hull.across.bow {
+  border-left: 2px solid var(--graphite);
+  border-radius: 50% 0 0 50%;
+}
+.bs-cell.hull.across.stern {
+  border-right: 2px solid var(--graphite);
+  border-radius: 0 6px 6px 0;
+}
+.bs-cell.hull.down.bow {
+  border-top: 2px solid var(--graphite);
+  border-radius: 50% 50% 0 0;
+}
+.bs-cell.hull.down.stern {
+  border-bottom: 2px solid var(--graphite);
+  border-radius: 0 0 6px 6px;
+}
+.bs-cell.hull.revealed {
+  opacity: 0.6;
+}
+.bs-cell.sunk {
+  background: repeating-linear-gradient(-48deg, #7d2a22 0 2px, #b4473c 2px 5px);
+}
+.bs-cell.preview {
+  background: rgb(27 138 92 / 0.45);
+  outline: 2px dashed #1b6b45;
+  outline-offset: -3px;
+}
+.bs-mark {
+  width: 70%;
+  height: 70%;
+  fill: none;
+  stroke-linecap: round;
+}
+.bs-mark.hit {
+  stroke: var(--red);
+  stroke-width: 3.2;
+}
+.bs-mark.miss {
+  stroke: var(--blue);
+  stroke-width: 1.6;
+}
+.bs-note {
+  font-size: 0.95rem;
+  text-align: center;
+}
+
+/* phones: the two top seats share the rim without touching */
+@media (max-width: 560px) {
+  .round-table {
+    --fan-step: -1.5rem;
+  }
+  .table-seat.tl {
+    left: 0;
+  }
+  .table-seat.tr {
+    right: 0;
+  }
+  .table-seat:is(.tl, .tr, .left, .right) {
+    max-width: 48%;
+  }
+  .table-seat .seat-name {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.15;
+  }
+}
+@media (max-width: 560px) {
+  .uno-hand .uno-card {
+    margin: 0 -0.75rem 0.4rem;
   }
 }

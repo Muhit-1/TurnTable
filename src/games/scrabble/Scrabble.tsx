@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BelowBoard,
   BoardFrame,
+  GameControls,
   GameShell,
   ModeToggle,
+  PlayerCountPicker,
   possessive,
   Scoreboard,
   TurnBanner,
 } from '../../shared/components';
-import type { PlayerId } from '../../shared/engine';
+import { useDragDrop } from '../../shared/drag';
+import { isPlayerCount, type PlayerCount, type SeatId, seatList } from '../../shared/engine';
 import { useLevel } from '../../shared/level';
 import { PassGate } from '../../shared/PassGate';
+import { usePersistentState } from '../../shared/storage';
 import { useMatch } from '../../shared/useMatch';
 import { chooseMove } from './ai';
 import { type Dictionary, dictionaryFromText } from './dictionary';
@@ -67,27 +72,47 @@ export default function Scrabble() {
       </GameShell>
     );
   }
-  return <Match dict={dict} />;
+  return <Seats dict={dict} />;
+}
+
+function Seats({ dict }: { dict: Dictionary }) {
+  const [players, setPlayers] = usePersistentState<PlayerCount>('scrabble:players', 2, isPlayerCount);
+  return <Match key={players} dict={dict} players={players} onPlayers={setPlayers} />;
 }
 
 interface Pending extends Placement {
   rackIndex: number;
 }
 
-function Match({ dict }: { dict: Dictionary }) {
-  const engine = useMemo(() => createScrabble(dict), [dict]);
+function Match({
+  dict,
+  players,
+  onPlayers,
+}: {
+  dict: Dictionary;
+  players: PlayerCount;
+  onPlayers: (n: PlayerCount) => void;
+}) {
+  const engine = useMemo(() => createScrabble(dict, undefined, players), [dict, players]);
+  const seats = seatList(players);
   const [level, levelPicker] = useLevel('scrabble');
   const pickMove = useMemo(
     () => (s: Parameters<typeof chooseMove>[0]) => chooseMove(s, dict, level),
     [dict, level],
   );
-  const m = useMatch(engine, { pickMove, delayMs: 700, persistId: 'scrabble' });
+  const m = useMatch(engine, {
+    pickMove,
+    delayMs: 700,
+    seats,
+    isCpu: (p: SeatId) => p !== 1,
+    persistId: players === 2 ? 'scrabble' : `scrabble:${players}`,
+  });
   const { game, isCpuTurn } = m;
   const { state, status, player, play } = game;
-  const names = m.names('Player 1', 'Player 2');
+  const names = m.seatNames(Object.fromEntries(seats.map((p) => [p, `Player ${p}`])));
   const pvp = m.mode === 'pvp';
   const over = status.state !== 'playing';
-  const viewer: PlayerId = pvp ? player : 1;
+  const viewer: SeatId = pvp ? player : 1;
   const canAct = !over && !isCpuTurn && viewer === player;
 
   const [pending, setPending] = useState<Pending[]>([]);
@@ -116,6 +141,40 @@ function Match({ dict }: { dict: Dictionary }) {
   const placements: Placement[] = pending.map(({ rackIndex: _r, ...p }) => p);
   const check = pending.length ? checkPlay(state.board, dict, placements) : null;
 
+  /** Puts rack tile `index` on a square (tapping or dropping). */
+  const putTile = (index: number, row: number, col: number) => {
+    if (!canAct || state.board[row * SIZE + col] || pending.some((p) => p.row === row && p.col === col))
+      return;
+    const tile = rack[index];
+    if (tile === '?') setBlankFor(index);
+    setPending((p) => [
+      ...p.filter((x) => x.rackIndex !== index),
+      { row, col, letter: tile === '?' ? '' : tile, blank: tile === '?', rackIndex: index },
+    ]);
+    setSelected(null);
+  };
+  /** Moves a tile already put down this turn to another square. */
+  const moveTile = (index: number, row: number, col: number) => {
+    if (!canAct || state.board[row * SIZE + col] || pending.some((p) => p.row === row && p.col === col))
+      return;
+    setPending((p) => p.map((x) => (x.rackIndex === index ? { ...x, row, col } : x)));
+  };
+  const dnd = useDragDrop<{ from: 'rack' | 'board'; index: number }>((item, target) => {
+    if (target === 'rack') {
+      if (item.from === 'board') setPending((p) => p.filter((x) => x.rackIndex !== item.index));
+      return;
+    }
+    const [, r, c] = target.split(':').map(Number);
+    if (item.from === 'rack') putTile(item.index, r, c);
+    else moveTile(item.index, r, c);
+  });
+  const tilePicture = (letter: string) => (
+    <span className="sc-tile drag">
+      {letter === '?' ? '' : letter}
+      <sub>{LETTER_VALUES[letter] || ''}</sub>
+    </span>
+  );
+
   const placeAt = (row: number, col: number) => {
     if (
       !canAct ||
@@ -143,9 +202,10 @@ function Match({ dict }: { dict: Dictionary }) {
     <GameShell id="scrabble" title="Scrabble-style word building">
       <ModeToggle mode={m.mode} onChange={m.changeMode} />
       {m.mode === 'vs-cpu' && levelPicker}
-      <Scoreboard names={names} scores={m.scores} />
+      <PlayerCountPicker count={players} onChange={onPlayers} />
+      <Scoreboard names={names} scores={m.scores} markers={seats.map((p) => `p${p}`)} />
       <div className="text-sm font-medium">
-        Points — {names[1]}: {state.scores[1]} · {names[2]}: {state.scores[2]} · Tiles in bag:{' '}
+        Points: {seats.map((p) => `${names[p]} ${state.scores[p]}`).join(' · ')} · Tiles in the bag:{' '}
         {state.bag.length}
       </div>
       <TurnBanner>
@@ -154,190 +214,204 @@ function Match({ dict }: { dict: Dictionary }) {
           `${names[last.player]} played ${last.words.join(', ')} for ${last.score}. `}
         {last && last.kind === 'pass' && `${names[last.player]} passed. `}
         {last && last.kind === 'exchange' && `${names[last.player]} exchanged tiles. `}
-        {!over && (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
+        {!over && (isCpuTurn ? `${names[player]} is thinking…` : `${possessive(names[player])} turn.`)}
         {status.state === 'won' &&
-          `Game over — ${names[status.winner]} wins ${state.scores[status.winner]}–${state.scores[status.winner === 1 ? 2 : 1]}!`}
-        {status.state === 'draw' && "Game over — it's a draw!"}
+          `Game over: ${names[status.winner]} wins with ${state.scores[status.winner]} points!`}
+        {status.state === 'draw' && 'Game over: a draw.'}
       </TurnBanner>
 
       <BoardFrame>
-        <div className="board-paper max-w-full overflow-auto">
-          <div
-            className="grid gap-px bg-amber-900/40 p-px"
-            style={{ gridTemplateColumns: `repeat(${SIZE}, 2rem)` }}
-          >
-            {state.board.map((tile, i) => {
-              const row = Math.floor(i / SIZE);
-              const col = i % SIZE;
-              const pend = pending.find((p) => p.row === row && p.col === col);
-              const prem = PREMIUMS[i];
-              const shown = tile ?? (pend ? { letter: pend.letter || '?', blank: pend.blank } : null);
-              return (
-                <button
-                  key={`${row}-${col}`}
-                  type="button"
-                  aria-label={`Row ${row + 1}, column ${col + 1}${shown ? `, ${shown.letter}` : prem ? `, ${prem}` : ''}`}
-                  disabled={!canAct || (!!tile && !pend)}
-                  onClick={() => (pend ? setPending((p) => p.filter((x) => x !== pend)) : placeAt(row, col))}
-                  className={`w-8 h-8 text-[10px] relative flex items-center justify-center ${
-                    shown
-                      ? pend
-                        ? 'tile-wood piece-pop font-bold text-base ring-2 ring-yellow-500'
-                        : 'tile-wood font-bold text-base'
-                      : prem
-                        ? PREMIUM_STYLE[prem]
-                        : 'sc-cell'
-                  }`}
-                >
-                  {shown ? (
-                    <>
-                      <span className={shown.blank ? 'text-blue-700' : ''}>{shown.letter}</span>
-                      {!shown.blank && shown.letter !== '?' && (
-                        <sub className="absolute bottom-0 right-0.5 text-[8px]">
-                          {LETTER_VALUES[shown.letter]}
-                        </sub>
-                      )}
-                    </>
-                  ) : i === 7 * SIZE + 7 ? (
-                    '★'
-                  ) : (
-                    prem
-                  )}
-                </button>
-              );
-            })}
-          </div>
+        <div className="sc-board board-paper" onClickCapture={dnd.guard}>
+          {state.board.map((tile, i) => {
+            const row = Math.floor(i / SIZE);
+            const col = i % SIZE;
+            const pend = pending.find((p) => p.row === row && p.col === col);
+            const prem = PREMIUMS[i];
+            const shown = tile ?? (pend ? { letter: pend.letter || '?', blank: pend.blank } : null);
+            const target = `sq:${row}:${col}`;
+            return (
+              <button
+                key={target}
+                type="button"
+                data-drop={tile ? undefined : target}
+                data-drag={pend ? '' : undefined}
+                aria-label={`Row ${row + 1}, column ${col + 1}${shown ? `, ${shown.letter}` : prem ? `, ${prem}` : ''}`}
+                disabled={!canAct || (!!tile && !pend)}
+                onPointerDown={
+                  pend && canAct
+                    ? (e) =>
+                        dnd.start(
+                          e,
+                          { from: 'board', index: pend.rackIndex },
+                          tilePicture(pend.letter || '?'),
+                        )
+                    : undefined
+                }
+                onClick={() => (pend ? setPending((p) => p.filter((x) => x !== pend)) : placeAt(row, col))}
+                className={`sc-square ${shown ? (pend ? 'sc-tile pending' : 'sc-tile') : prem ? PREMIUM_STYLE[prem] : 'sc-cell'}${
+                  dnd.over === target ? ' drop-over' : ''
+                }${i === 7 * SIZE + 7 && !shown ? ' sc-star' : ''}`}
+              >
+                {shown ? (
+                  <>
+                    <span className={shown.blank ? 'blank' : ''}>{shown.letter}</span>
+                    {!shown.blank && shown.letter !== '?' && <sub>{LETTER_VALUES[shown.letter]}</sub>}
+                  </>
+                ) : i === 7 * SIZE + 7 ? (
+                  '★'
+                ) : (
+                  prem
+                )}
+              </button>
+            );
+          })}
         </div>
       </BoardFrame>
 
-      <PassGate player={viewer} name={names[viewer]} enabled={pvp && !over}>
-        <div className="flex flex-col items-center gap-3">
-          <div className="text-sm font-medium">{possessive(names[viewer])} rack</div>
-          <div className="flex flex-wrap justify-center gap-1">
-            {display.map((i) => {
-              const letter = rack[i];
-              const used = usedIdx.has(i);
-              const marked = exchanging?.includes(i);
-              return (
-                <button
-                  key={`${i}-${letter}`}
-                  type="button"
-                  aria-label={`Tile ${letter === '?' ? 'blank' : letter}`}
-                  disabled={!canAct || used}
-                  onClick={() => {
-                    if (exchanging)
-                      setExchanging((x) => (x?.includes(i) ? x.filter((y) => y !== i) : [...(x ?? []), i]));
-                    else setSelected(selected === i ? null : i);
-                  }}
-                  className={`tile-wood w-10 h-10 text-lg relative ${used ? 'opacity-20' : ''} ${selected === i ? 'ring-4 ring-yellow-400' : ''} ${marked ? 'ring-4 ring-red-400' : ''}`}
-                >
-                  {letter === '?' ? '' : letter}
-                  <sub className="absolute bottom-0 right-1 text-[9px]">{LETTER_VALUES[letter]}</sub>
-                </button>
-              );
-            })}
-          </div>
-
-          {blankFor !== null && canAct && (
-            <fieldset className="flex flex-wrap justify-center gap-1 max-w-md">
-              <legend className="sr-only">Choose a letter for the blank</legend>
-              {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((L) => (
-                <button
-                  key={L}
-                  type="button"
-                  className="w-7 h-7 rounded border bg-white text-sm"
-                  onClick={() => {
-                    setPending((p) => p.map((x) => (x.rackIndex === blankFor ? { ...x, letter: L } : x)));
-                    setBlankFor(null);
-                  }}
-                >
-                  {L}
-                </button>
-              ))}
-            </fieldset>
-          )}
-
-          {check && (
-            <div className={`text-sm ${check.ok ? 'text-emerald-700' : 'text-rose-700'}`} role="status">
-              {pending.some((p) => !p.letter)
-                ? 'Choose a letter for the blank.'
-                : check.ok
-                  ? `${check.words.map((w) => `${w.word} (${w.score})`).join(', ')}${check.bingo ? ' + 50 bingo' : ''} = ${check.total} points`
-                  : check.error}
-            </div>
-          )}
-
-          {canAct && (
-            <div className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                className="px-4 py-2 rounded border bg-neutral-900 text-white disabled:opacity-40"
-                disabled={!check?.ok || pending.some((p) => !p.letter)}
-                onClick={submit}
-              >
-                Play word
-              </button>
-              <button
-                type="button"
-                className="px-3 py-2 rounded border bg-white disabled:opacity-40"
-                disabled={!pending.length}
-                onClick={() => setPending([])}
-              >
-                Recall tiles
-              </button>
-              <button
-                type="button"
-                className="px-3 py-2 rounded border bg-white"
-                onClick={() => setOrder((o) => o + 1)}
-              >
-                Shuffle
-              </button>
-              <button
-                type="button"
-                className="px-3 py-2 rounded border bg-white"
-                onClick={() => play({ kind: 'pass' })}
-              >
-                Pass
-              </button>
-              {exchanging === null ? (
-                <button
-                  type="button"
-                  className="px-3 py-2 rounded border bg-white disabled:opacity-40"
-                  disabled={state.bag.length < 7 || pending.length > 0}
-                  onClick={() => setExchanging([])}
-                >
-                  Exchange…
-                </button>
-              ) : (
-                <>
+      <BelowBoard>
+        <PassGate player={viewer} name={names[viewer]} enabled={pvp && !over}>
+          <div className="sc-dock" onClickCapture={dnd.guard}>
+            {check && (
+              <p className={`sc-words ${check.ok ? 'ok' : 'bad'}`} role="status">
+                {pending.some((p) => !p.letter)
+                  ? 'Choose a letter for the blank tile.'
+                  : check.ok
+                    ? `${check.words.map((w) => `${w.word} ${w.score}`).join(' · ')}${check.bingo ? ' · bingo +50' : ''} = ${check.total} points`
+                    : check.error}
+              </p>
+            )}
+            {!check && canAct && (
+              <p className="sc-words">
+                {exchanging
+                  ? 'Tap the tiles to swap, then press Swap.'
+                  : 'Drag tiles onto the board, or tap a tile and then a square.'}
+              </p>
+            )}
+            <div className="sc-rack" data-drop="rack">
+              {display.map((i) => {
+                const letter = rack[i];
+                const used = usedIdx.has(i);
+                const marked = exchanging?.includes(i);
+                return (
                   <button
+                    key={`${i}-${letter}`}
                     type="button"
-                    className="px-3 py-2 rounded border bg-amber-200 disabled:opacity-40"
-                    disabled={exchanging.length === 0}
-                    onClick={() => play({ kind: 'exchange', letters: exchanging.map((i) => rack[i]) })}
+                    data-drag={canAct && !used && !exchanging ? '' : undefined}
+                    aria-label={`Tile ${letter === '?' ? 'blank' : letter}`}
+                    disabled={!canAct || used}
+                    onPointerDown={
+                      canAct && !used && !exchanging
+                        ? (e) => dnd.start(e, { from: 'rack', index: i }, tilePicture(letter))
+                        : undefined
+                    }
+                    onClick={() => {
+                      if (exchanging)
+                        setExchanging((x) => (x?.includes(i) ? x.filter((y) => y !== i) : [...(x ?? []), i]));
+                      else setSelected(selected === i ? null : i);
+                    }}
+                    className={`sc-tile big${used ? ' used' : ''}${selected === i ? ' chosen' : ''}${marked ? ' marked' : ''}${
+                      dnd.dragging?.from === 'rack' && dnd.dragging.index === i ? ' is-dragging' : ''
+                    }`}
                   >
-                    Swap {exchanging.length} tile{exchanging.length === 1 ? '' : 's'}
+                    {letter === '?' ? '' : letter}
+                    <sub>{LETTER_VALUES[letter] || ''}</sub>
                   </button>
+                );
+              })}
+            </div>
+
+            {blankFor !== null && canAct && (
+              <fieldset className="sc-blank">
+                <legend>Which letter is the blank?</legend>
+                {'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map((L) => (
+                  <button
+                    key={L}
+                    type="button"
+                    onClick={() => {
+                      setPending((p) => p.map((x) => (x.rackIndex === blankFor ? { ...x, letter: L } : x)));
+                      setBlankFor(null);
+                    }}
+                  >
+                    {L}
+                  </button>
+                ))}
+              </fieldset>
+            )}
+
+            {canAct && (
+              <div className="sc-actions">
+                <button
+                  type="button"
+                  className="px-4 py-2 rounded border bg-neutral-900 text-white disabled:opacity-40"
+                  disabled={!check?.ok || pending.some((p) => !p.letter)}
+                  onClick={submit}
+                >
+                  Play word
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-2 rounded border bg-white"
+                  disabled={!pending.length}
+                  onClick={() => setPending([])}
+                >
+                  Take back
+                </button>
+                <button
+                  type="button"
+                  className="px-3 py-2 rounded border bg-white"
+                  onClick={() => setOrder((o) => o + 1)}
+                >
+                  Shuffle
+                </button>
+                {exchanging === null ? (
                   <button
                     type="button"
                     className="px-3 py-2 rounded border bg-white"
-                    onClick={() => setExchanging(null)}
+                    disabled={state.bag.length < 7 || pending.length > 0}
+                    onClick={() => setExchanging([])}
                   >
-                    Cancel
+                    Swap tiles
                   </button>
-                </>
-              )}
-            </div>
-          )}
-          {canAct && selected !== null && (
-            <p className="text-xs text-neutral-500">Now click an empty square to place the tile.</p>
-          )}
-        </div>
-      </PassGate>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded border bg-neutral-900 text-white disabled:opacity-40"
+                      disabled={exchanging.length === 0}
+                      onClick={() => play({ kind: 'exchange', letters: exchanging.map((i) => rack[i]) })}
+                    >
+                      Swap {exchanging.length}
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded border bg-white"
+                      onClick={() => setExchanging(null)}
+                    >
+                      Cancel
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="px-3 py-2 rounded border bg-white"
+                  onClick={() => play({ kind: 'pass' })}
+                >
+                  Pass
+                </button>
+              </div>
+            )}
+          </div>
+        </PassGate>
+        {dnd.layer}
+      </BelowBoard>
 
-      <button type="button" className="px-4 py-2 rounded border bg-white" onClick={game.reset}>
-        New game
-      </button>
+      <GameControls
+        canUndo={game.canUndo && !isCpuTurn}
+        canRedo={game.canRedo && !isCpuTurn}
+        onUndo={m.undo}
+        onRedo={() => game.redo()}
+        onRestart={game.reset}
+      />
     </GameShell>
   );
 }
