@@ -261,7 +261,7 @@ export function createUno(
 
       if (move.kind === 'catch') {
         if (s.unoDue === null || s.drawn !== null) return null;
-        return { ...draw(s, s.unoDue, 2), unoDue: null, last: 'Caught! No UNO was called: two cards.' };
+        return { ...draw(s, s.unoDue, 2), unoDue: null, last: 'Caught: no UNO was called, two cards' };
       }
       // anything other than catching ends the chance to catch
       const base: UnoState = { ...s, unoDue: null };
@@ -308,7 +308,7 @@ export function createUno(
           // a last Draw Two or Wild Draw Four still counts against the next player
           if (card.value === 'draw2') cur = draw(cur, nxt, 2);
           if (card.value === 'wild4') cur = draw(cur, nxt, 4);
-          return finish(cur, me, 'Played the last card!');
+          return finish(cur, me, 'Played the last card');
         }
         if (card.value === 'skip') {
           return {

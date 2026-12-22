@@ -216,7 +216,7 @@ function Match({
         {last && last.kind === 'exchange' && `${names[last.player]} exchanged tiles. `}
         {!over && (isCpuTurn ? `${names[player]} is thinking…` : `${possessive(names[player])} turn.`)}
         {status.state === 'won' &&
-          `Game over: ${names[status.winner]} wins with ${state.scores[status.winner]} points!`}
+          `Game over: ${names[status.winner]} wins with ${state.scores[status.winner]} points`}
         {status.state === 'draw' && 'Game over: a draw.'}
       </TurnBanner>
 

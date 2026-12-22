@@ -33,8 +33,8 @@ export default function TicTacToe() {
       <TurnBanner>
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
-        {status.state === 'draw' && "It's a draw!"}
+        {status.state === 'won' && `${names[status.winner]} wins`}
+        {status.state === 'draw' && "It's a draw"}
       </TurnBanner>
 
       <BoardFrame>

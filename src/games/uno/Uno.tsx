@@ -178,7 +178,7 @@ function UnoMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: (n:
       <TurnBanner>
         {state.last && `${state.last} `}
         {!over && (isCpuTurn ? `${names[player]} is thinking…` : `${possessive(names[player])} turn.`)}
-        {status.state === 'won' && `${names[status.winner]} wins the round and ${state.points} points!`}
+        {status.state === 'won' && `${names[status.winner]} wins the round and ${state.points} points`}
       </TurnBanner>
 
       <BoardFrame>

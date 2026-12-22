@@ -118,8 +118,8 @@ function YahtzeeMatch({ players, onPlayers }: { players: PlayerCount; onPlayers:
                 ? `${possessive(names[player])} turn: click dice to keep them, roll again, or pick a box (${state.rollsLeft} roll${state.rollsLeft > 1 ? 's' : ''} left)`
                 : `${possessive(names[player])} turn: pick a box to score`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins with ${totalScore(card(status.winner))} points!`}
-        {status.state === 'draw' && "It's a draw!"}
+          `${names[status.winner]} wins with ${totalScore(card(status.winner))} points`}
+        {status.state === 'draw' && "It's a draw"}
       </TurnBanner>
 
       <BoardFrame>

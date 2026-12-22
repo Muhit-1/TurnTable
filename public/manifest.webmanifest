@@ -1,7 +1,7 @@
 {
   "name": "TurnTable",
   "short_name": "TurnTable",
-  "description": "26 two-player games on one shared screen. Works offline.",
+  "description": "26 board, card and dice games for two to four people on one shared screen. Works offline.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

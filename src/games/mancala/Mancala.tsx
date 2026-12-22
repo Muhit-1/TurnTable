@@ -60,8 +60,8 @@ export default function Mancala() {
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins ${state.slots[status.winner === 1 ? P1_STORE : P2_STORE]}–${state.slots[status.winner === 1 ? P2_STORE : P1_STORE]}!`}
-        {status.state === 'draw' && "It's a draw!"}
+          `${names[status.winner]} wins ${state.slots[status.winner === 1 ? P1_STORE : P2_STORE]}–${state.slots[status.winner === 1 ? P2_STORE : P1_STORE]}`}
+        {status.state === 'draw' && "It's a draw"}
       </TurnBanner>
 
       <BoardFrame>

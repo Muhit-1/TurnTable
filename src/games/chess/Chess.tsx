@@ -127,8 +127,8 @@ export default function Chess() {
         {status.state === 'playing' &&
           (isCpuTurn
             ? 'Computer is thinking…'
-            : `${possessive(names[player])} turn${check ? ' — check!' : ''}`)}
-        {reason === 'checkmate' && status.state === 'won' && `Checkmate — ${names[status.winner]} wins!`}
+            : `${possessive(names[player])} turn${check ? ' — check' : ''}`)}
+        {reason === 'checkmate' && status.state === 'won' && `Checkmate — ${names[status.winner]} wins`}
         {status.state === 'draw' && `Draw by ${reason}.`}
       </TurnBanner>
 

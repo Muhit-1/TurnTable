@@ -18,8 +18,8 @@ import { createSnakes, FINAL, LADDERS, SNAKES, type SnakesState } from './engine
 
 const DESCRIBE = {
   move: '.',
-  ladder: ' and climbs a ladder!',
-  snake: ' and slides down a snake!',
+  ladder: ' and climbs a ladder',
+  snake: ' and slides down a snake',
   blocked: ': it needs the exact number to reach 100, so stays put.',
   void: ': a third six in a row, so the turn passes.',
 };
@@ -122,7 +122,7 @@ function SnakesMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: 
           `${names[last.player]} rolled a ${last.roll}${DESCRIBE[last.kind]}${last.again ? ' A six: roll again.' : ''} `}
         {status.state === 'playing' &&
           (isCpuTurn ? `${names[player]} is rolling…` : `${possessive(names[player])} turn.`)}
-        {status.state === 'won' && `${names[status.winner]} reaches ${FINAL} and wins!`}
+        {status.state === 'won' && `${names[status.winner]} reaches ${FINAL} and wins`}
       </TurnBanner>
 
       <BoardFrame>

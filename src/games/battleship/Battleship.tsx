@@ -159,14 +159,14 @@ export default function Battleship() {
       <Scoreboard names={names} scores={m.scores} />
       <TurnBanner>
         {last &&
-          `${names[last.player]} fired at ${coord(last.cell)}: ${last.result === 'sunk' ? `hit — sunk the ${last.ship}!` : last.result}. `}
+          `${names[last.player]} fired at ${coord(last.cell)}: ${last.result === 'sunk' ? `hit — sunk the ${last.ship}` : last.result}. `}
         {!over &&
           (isCpuTurn
             ? 'Computer is thinking…'
             : placing
               ? `${possessive(names[player])} turn: place the ${nextShip?.name} (${nextShip?.size} cells)`
               : `${possessive(names[player])} turn: fire at a square`)}
-        {status.state === 'won' && `${names[status.winner]} sinks the whole fleet and wins!`}
+        {status.state === 'won' && `${names[status.winner]} sinks the whole fleet and wins`}
       </TurnBanner>
 
       <BoardFrame frame={['#35506b', '#1f3347']}>

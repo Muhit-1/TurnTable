@@ -52,7 +52,10 @@ export function useMatch<State, Move, Line = unknown, P extends number = PlayerI
 ): UseMatch<State, Move, Line, P> {
   const cpuSeat = isCpu ?? ((seat: P) => seat === cpu);
   const game = useGame(engine, { persistKey: persistId });
-  const meta = persistId ? loadJson<{ mode?: unknown; scores?: unknown }>(`${persistId}:meta`) : null;
+  // The saved mode and scores are read once, when the match first mounts.
+  const [meta] = useState(() =>
+    persistId ? loadJson<{ mode?: unknown; scores?: unknown }>(`${persistId}:meta`) : null,
+  );
   const [mode, setMode] = useState<Mode>(() => (isMode(meta?.mode) ? meta.mode : DEFAULT_MODE));
   const zero = () => Object.fromEntries(seats.map((p) => [p, 0])) as Record<number, number>;
   const [scores, setScores] = useState<Record<number, number>>(() => {
@@ -84,14 +87,22 @@ export function useMatch<State, Move, Line = unknown, P extends number = PlayerI
     if (!isCpuTurn || !pickMove) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
-      const move = await pickMove(state);
-      if (!cancelled) play(move);
+      let move: Move | null | undefined;
+      try {
+        move = await pickMove(state);
+      } catch (err) {
+        console.error('Computer move failed; playing the first legal move instead', err);
+      }
+      if (cancelled) return;
+      // A failed or illegal answer must never leave the game stuck on the computer's turn.
+      if (move == null || engine.applyMove(state, move) === null) move = engine.legalMoves(state)[0];
+      if (move != null) play(move);
     }, delayMs);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [isCpuTurn, pickMove, state, play, delayMs]);
+  }, [isCpuTurn, pickMove, state, play, delayMs, engine]);
 
   // Count each finished position once; redo restores the same state object, so it is not re-counted.
   // A resumed finished game was already counted when it ended, so it must not be counted again.

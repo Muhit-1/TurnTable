@@ -319,7 +319,7 @@ function LudoMatch({ setup, onSetup }: { setup: LudoSetup; onSetup: (s: LudoSetu
             : state.dice === null
               ? `${setup.twoColours ? who(colour) : possessive(names[seat])} turn: roll the die.`
               : `${setup.twoColours ? who(colour) : possessive(names[seat])} turn: pick a lit token.`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
+        {status.state === 'won' && `${names[status.winner]} wins`}
       </TurnBanner>
 
       <BoardFrame plaques={false}>

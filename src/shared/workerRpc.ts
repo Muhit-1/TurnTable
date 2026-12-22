@@ -6,6 +6,8 @@ export interface RpcRequest<Req> {
 export interface RpcResponse<Res> {
   id: number;
   res: Res;
+  /** set instead of `res` when the worker's handler threw; the page then computes the answer itself */
+  failed?: true;
 }
 
 /**
@@ -20,7 +22,8 @@ export function createWorkerRpc<Req, Res>(
   let worker: Worker | null = null;
   let failed = false;
   let nextId = 1;
-  const waiting = new Map<number, (res: Res) => void>();
+  /** Each request still in flight: how to answer it, and how to fall back if the worker cannot. */
+  const waiting = new Map<number, { done: (res: Res) => void; fail: () => void }>();
 
   const get = (): Worker | null => {
     if (failed || typeof Worker === 'undefined') return null;
@@ -28,12 +31,20 @@ export function createWorkerRpc<Req, Res>(
     try {
       const w = spawn();
       w.onmessage = (e: MessageEvent<RpcResponse<Res>>) => {
-        waiting.get(e.data.id)?.(e.data.res);
+        const entry = waiting.get(e.data.id);
         waiting.delete(e.data.id);
+        if (e.data.failed) entry?.fail();
+        else entry?.done(e.data.res);
       };
+      // A worker that fails to load or crashes will not answer: compute every waiting request here right away
+      // instead of letting each one sit until its timeout.
       w.onerror = () => {
         failed = true;
         worker = null;
+        w.terminate();
+        const pending = [...waiting.values()];
+        waiting.clear();
+        for (const p of pending) p.fail();
       };
       worker = w;
     } catch {
@@ -45,15 +56,26 @@ export function createWorkerRpc<Req, Res>(
   return (req: Req) => {
     const w = get();
     if (!w) return Promise.resolve(fallback(req));
-    return new Promise<Res>((resolve) => {
+    return new Promise<Res>((resolve, reject) => {
       const id = nextId++;
+      const local = () => {
+        clearTimeout(timer);
+        try {
+          resolve(fallback(req));
+        } catch (err) {
+          reject(err);
+        }
+      };
       const timer = setTimeout(() => {
         waiting.delete(id);
-        resolve(fallback(req));
+        local();
       }, timeoutMs);
-      waiting.set(id, (res) => {
-        clearTimeout(timer);
-        resolve(res);
+      waiting.set(id, {
+        done: (res) => {
+          clearTimeout(timer);
+          resolve(res);
+        },
+        fail: local,
       });
       const message: RpcRequest<Req> = { id, req };
       w.postMessage(message);
@@ -67,7 +89,13 @@ export function serveRpc<Req, Res>(
   handle: (req: Req) => Res,
 ) {
   scope.onmessage = (event: MessageEvent<RpcRequest<Req>>) => {
-    const response: RpcResponse<Res> = { id: event.data.id, res: handle(event.data.req) };
+    let response: RpcResponse<Res>;
+    try {
+      response = { id: event.data.id, res: handle(event.data.req) };
+    } catch {
+      // Tell the page at once, so it computes the answer itself instead of waiting for the timeout.
+      response = { id: event.data.id, res: undefined as Res, failed: true };
+    }
     scope.postMessage(response);
   };
 }

@@ -56,8 +56,8 @@ export default function ConnectFour() {
       <TurnBanner>
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
-        {status.state === 'draw' && "It's a draw!"}
+        {status.state === 'won' && `${names[status.winner]} wins`}
+        {status.state === 'draw' && "It's a draw"}
       </TurnBanner>
 
       <BoardFrame frame={['#7a5733', '#4a3220']}>

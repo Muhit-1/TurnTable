@@ -59,7 +59,7 @@ function Match({
           (isCpuTurn
             ? 'Computer is throwing…'
             : `${names[player]}: pick your throw${waitingForPassDevice ? ' (Player 1 has locked in)' : ''}`)}
-        {status.state === 'won' && `${names[status.winner]} wins the match!`}
+        {status.state === 'won' && `${names[status.winner]} wins the match`}
       </TurnBanner>
 
       <BoardFrame>

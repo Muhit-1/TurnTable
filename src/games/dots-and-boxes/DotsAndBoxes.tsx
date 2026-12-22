@@ -76,8 +76,8 @@ function DotsMatch({ size, onSize }: { size: Size; onSize: (s: Size) => void }) 
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins ${state.score[status.winner]}–${state.score[status.winner === 1 ? 2 : 1]}!`}
-        {status.state === 'draw' && `It's a draw, ${state.score[1]}–${state.score[2]}!`}
+          `${names[status.winner]} wins ${state.score[status.winner]}–${state.score[status.winner === 1 ? 2 : 1]}`}
+        {status.state === 'draw' && `It's a draw, ${state.score[1]}–${state.score[2]}`}
       </TurnBanner>
 
       <BoardFrame>

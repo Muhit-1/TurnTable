@@ -284,19 +284,18 @@ export function GameControls({
   );
 }
 
-/** Toast and end-of-game popup, driven by `notify`. Neither blocks the board. */
-/** How long the result stays in the middle of the screen before the board resets. */
-const AWARD_MS = 3200;
-
+/**
+ * Toast and end-of-game popup, driven by `notify`. The popup stays until the players choose: a new game, or a
+ * look at the finished board (no timer, so nobody loses the final position or has to read against the clock).
+ */
 function Overlays() {
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
-  const shown = useRef(0);
-  const closeAward = () => {
-    shown.current = 0;
-    setAward(null);
-    notify.reset();
-  };
   const [award, setAward] = useState<{ id: number; result: 'won' | 'draw'; text: string } | null>(null);
+  const newGame = useRef<HTMLButtonElement>(null);
+  const close = (startNew: boolean) => {
+    setAward(null);
+    if (startNew) notify.reset();
+  };
   useEffect(
     () =>
       notify.subscribe((e) => {
@@ -305,23 +304,24 @@ function Overlays() {
           setToast({ id, message: e.message });
           window.setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 2400);
         } else {
-          // The turn line already holds the result with the right player names ("Player 1 wins!").
+          // The turn line already holds the result with the right player names ("Player 1 wins").
           window.setTimeout(() => {
-            const id = Date.now();
             const text = document.querySelector('.who')?.textContent?.trim() || 'Game over';
-            setAward({ id, result: e.result, text });
-            shown.current = id;
-            window.setTimeout(() => {
-              if (shown.current !== id) return;
-              shown.current = 0;
-              setAward(null);
-              notify.reset();
-            }, AWARD_MS);
+            setAward({ id: Date.now(), result: e.result, text });
           }, 700);
         }
       }),
     [],
   );
+  useEffect(() => {
+    if (!award) return;
+    newGame.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAward(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [award]);
   return (
     <>
       {toast && (
@@ -331,15 +331,23 @@ function Overlays() {
       )}
       {award && (
         <div className="overlay dim" key={award.id}>
-          <button type="button" className="award-card" onClick={closeAward} aria-label="Start a new game">
+          <div className="award-card" role="dialog" aria-modal="true" aria-labelledby="award-title">
             <span className="medal" aria-hidden="true">
               {award.result === 'won' ? <IconTrophy /> : <IconEqual />}
             </span>
             <span className="kicker">{award.result === 'won' ? 'Game over' : 'Nobody wins'}</span>
-            <span className="title">{award.text}</span>
-            <span className="hint">A new game starts in a moment. Tap to start now.</span>
-            <span className="drain" aria-hidden="true" style={{ ['--life' as string]: `${AWARD_MS}ms` }} />
-          </button>
+            <span className="title" id="award-title">
+              {award.text}
+            </span>
+            <span className="award-actions">
+              <button type="button" className="act strong" ref={newGame} onClick={() => close(true)}>
+                <IconRestart /> New game
+              </button>
+              <button type="button" className="act" onClick={() => close(false)}>
+                See the board
+              </button>
+            </span>
+          </div>
         </div>
       )}
     </>

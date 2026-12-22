@@ -65,7 +65,7 @@ export default function NineMensMorris() {
 
   const flying = sliding && state.points.filter((p) => p === player).length === 3;
   const hint = state.mustRemove
-    ? 'Mill! Remove one of your opponent’s pieces'
+    ? 'Mill: remove one of your opponent’s pieces'
     : placing
       ? `place a piece (${state.hand[player]} left in hand)`
       : flying
@@ -96,7 +96,7 @@ export default function NineMensMorris() {
       <TurnBanner>
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn: ${hint}`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
+        {status.state === 'won' && `${names[status.winner]} wins`}
         {status.state === 'draw' && 'Draw — 100 plies without a mill.'}
       </TurnBanner>
 

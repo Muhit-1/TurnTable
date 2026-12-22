@@ -31,7 +31,12 @@ export function sitePlugin(siteUrl: string): Plugin[] {
         name: meta ? meta.title : 'TurnTable',
         url,
         description,
-        ...(game ? { gamePlatform: 'Web browser', numberOfPlayers: { '@type': 'QuantitativeValue', value: 2 } } : {}),
+        ...(meta
+          ? {
+              gamePlatform: 'Web browser',
+              numberOfPlayers: { '@type': 'QuantitativeValue', minValue: 2, maxValue: meta.maxPlayers ?? 2 },
+            }
+          : {}),
       };
       const tags = [
         { tag: 'meta', attrs: { name: 'description', content: esc(description) }, injectTo: 'head' as const },
@@ -74,7 +79,7 @@ export function sitePlugin(siteUrl: string): Plugin[] {
         ? `html,body{background:${PAPER}}body{margin:0;min-height:100vh;color:${INK}}.boot{max-width:980px;margin:0 auto;padding:64px 16px;text-align:center}.boot h1{font:800 clamp(34px,5vw,56px)/1.1 'Comic Sans MS','Segoe Print',cursive;margin:0 0 12px}.boot p{margin:0;opacity:.8;font:16px system-ui,sans-serif}`
         : `html,body{background:${PAPER}}body{margin:0;min-height:100vh;color:${INK}}.boot{padding:72px 16px;text-align:center}.boot h1{font:800 clamp(48px,8vw,84px)/1 'Comic Sans MS','Segoe Print',cursive;margin:0 0 12px}.boot p{margin:0;opacity:.8;font:16px system-ui,sans-serif}`;
       tags.push({ tag: 'style', children: critical, injectTo: 'head-prepend' } as (typeof tags)[number]);
-      const shell = `<div id="root"><div class="boot"><h1>${esc(heading)}</h1><p>${game ? 'Setting up the board…' : `${games.length} two-player games, one shared screen.`}</p></div></div>`;
+      const shell = `<div id="root"><div class="boot"><h1>${esc(heading)}</h1><p>${game ? 'Setting up the board…' : `${games.length} games for two to four people, one shared screen.`}</p></div></div>`;
       return {
         html: html.replace(/<title>[^<]*<\/title>/, `<title>${esc(title)}</title>`).replace('<div id="root"></div>', shell),
         tags,

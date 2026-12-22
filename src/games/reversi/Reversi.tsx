@@ -35,8 +35,8 @@ export default function Reversi() {
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins ${discs[status.winner]}–${discs[status.winner === 1 ? 2 : 1]}!`}
-        {status.state === 'draw' && `It's a draw, ${discs[1]}–${discs[2]}!`}
+          `${names[status.winner]} wins ${discs[status.winner]}–${discs[status.winner === 1 ? 2 : 1]}`}
+        {status.state === 'draw' && `It's a draw, ${discs[1]}–${discs[2]}`}
       </TurnBanner>
 
       <BoardFrame>

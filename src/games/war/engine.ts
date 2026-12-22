@@ -78,8 +78,8 @@ export function createWar(fixedSeed?: number): GameEngine<WarState, WarMove> {
       } else {
         winner = c1.rank > c2.rank ? 1 : 2;
       }
-      let collected: Card[];
-      [collected, seed] = shuffle(table, seed);
+      const [collected, nextSeed] = shuffle(table, seed);
+      seed = nextSeed;
       const pile = winner === 1 ? p1 : p2;
       pile.push(...collected);
 

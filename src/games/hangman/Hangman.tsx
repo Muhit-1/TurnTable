@@ -201,7 +201,7 @@ function Round({
     <>
       <TurnBanner>
         {!over && `${guesserName}: guess a letter (${state.maxWrong - state.wrong} wrong guesses left)`}
-        {status.state === 'won' && status.winner === 1 && `${guesserName} solved it!`}
+        {status.state === 'won' && status.winner === 1 && `${guesserName} solved it`}
         {status.state === 'won' &&
           status.winner === 2 &&
           `${setterName} wins — the word was “${state.secret}”.`}

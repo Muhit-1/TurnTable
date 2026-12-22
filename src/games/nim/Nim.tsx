@@ -59,7 +59,7 @@ function NimMatch({
       <TurnBanner>
         {status.state === 'playing' &&
           (isCpuTurn ? 'Computer is thinking…' : `${names[player]}: choose objects from one pile`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
+        {status.state === 'won' && `${names[status.winner]} wins`}
       </TurnBanner>
 
       <BoardFrame>

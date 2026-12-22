@@ -1,7 +1,7 @@
 {
   "name": "turntable",
   "version": "1.0.0",
-  "description": "Browser-based collection of two-player games",
+  "description": "Browser-based collection of board, card and dice games for two to four players",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

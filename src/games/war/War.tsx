@@ -20,9 +20,9 @@ export default function War() {
       <TurnBanner>
         {status.state === 'playing' &&
           (last
-            ? `${names[last.winner]} won ${last.won} cards${last.wars ? ` after ${last.wars} war${last.wars > 1 ? 's' : ''}!` : '.'}`
+            ? `${names[last.winner]} won ${last.won} cards${last.wars ? ` after ${last.wars} war${last.wars > 1 ? 's' : ''}.` : '.'}`
             : 'Flip the top cards.')}
-        {status.state === 'won' && `${names[status.winner]} wins the game!`}
+        {status.state === 'won' && `${names[status.winner]} wins the game`}
         {status.state === 'draw' && "Stalemate after too many flips — it's a draw."}
       </TurnBanner>
 

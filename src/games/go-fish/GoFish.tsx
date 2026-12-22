@@ -79,13 +79,13 @@ function GoFishMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: 
   const lastText = last
     ? `${names[last.asker]} asked ${names[last.from]} for ${rankPlural(last.rank)}: ${
         last.received
-          ? `got ${last.received}!`
+          ? `got ${last.received}`
           : last.fished
             ? last.lucky
-              ? 'Go Fish… and fished one!'
-              : 'Go Fish!'
+              ? 'Go Fish… and fished the rank asked for'
+              : 'Go Fish'
             : 'Go Fish, but the pond is empty.'
-      }${last.booked.length ? ` A book of ${last.booked.map(rankPlural).join(' and ')}!` : ''}`
+      }${last.booked.length ? ` A book of ${last.booked.map(rankPlural).join(' and ')}.` : ''}`
     : `${handSize(players)} cards each. Collect books of four.`;
 
   return (
@@ -102,7 +102,7 @@ function GoFishMatch({ players, onPlayers }: { players: PlayerCount; onPlayers: 
               ? `Now tap the player to ask for ${rankPlural(chosen)}, or drag the cards onto them.`
               : `${possessive(names[player])} turn: pick a rank from your hand.`)}
         {status.state === 'won' &&
-          `${names[status.winner]} wins with ${state.books[status.winner].length} books!`}
+          `${names[status.winner]} wins with ${state.books[status.winner].length} books`}
         {status.state === 'draw' && 'A draw: the most books are shared.'}
       </TurnBanner>
 

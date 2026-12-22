@@ -28,7 +28,7 @@ export default function Hex() {
       <Scoreboard names={names} scores={m.scores} />
       <TurnBanner>
         {status.state === 'playing' && (isCpuTurn ? 'Computer is thinking…' : `${names[player]}: your turn`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
+        {status.state === 'won' && `${names[status.winner]} wins`}
       </TurnBanner>
 
       <BoardFrame>

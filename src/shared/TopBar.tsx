@@ -36,9 +36,12 @@ export function TopBar({ back = true, onRules }: { back?: boolean; onRules?: () 
             <IconBack />
           </a>
         )}
-        <a className="logo" href={back ? '../../' : './'}>
-          Turn<span>Table</span>
-        </a>
+        {/* on the homepage the big title is the name, so the bar does not repeat it */}
+        {back && (
+          <a className="logo" href="../../">
+            Turn<span>Table</span>
+          </a>
+        )}
       </div>
       <div className="tools">
         <details className="menu" ref={menu}>
@@ -75,7 +78,9 @@ export function TopBar({ back = true, onRules }: { back?: boolean; onRules?: () 
                 if (muted) sfx.tick();
               }}
             >
-              {muted ? <IconVolumeOff /> : <IconVolume />} {muted ? 'Sound off' : 'Sound on'}
+              {/* screen readers hear one fixed name plus the pressed state; the on/off word is for the eye */}
+              {muted ? <IconVolumeOff /> : <IconVolume />} Sound{' '}
+              <span aria-hidden="true">{muted ? 'off' : 'on'}</span>
             </button>
             {back && (
               <a className="menu-row" href="../../">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { CATEGORY_LABELS, type Category, games, getGame } from '../games/registry';
+import { CATEGORY_LABELS, type Category, games, getGame, playerRange } from '../games/registry';
 import { PenDefs } from '../shared/PenDefs';
 import { applyPaper, loadPaper } from '../shared/paper';
 import { MAX_NAME_LENGTH, setPlayerName, usePlayerNames } from '../shared/playerNames';
@@ -121,10 +121,10 @@ export default function Home() {
                 <span className="home-drawing" dangerouslySetInnerHTML={{ __html: glyphSvg(g.id) }} />
                 <span className="home-what">
                   <b>{blurb?.name ?? g.title}</b>
-                  <span>
-                    {blurb?.line}
-                    {blurb?.computer && <em> Or play the computer.</em>}
-                  </span>
+                  <span>{blurb?.line}</span>
+                  <small className="home-meta">
+                    {playerRange(g)} players{blurb?.computer ? ' · vs computer' : ''}
+                  </small>
                 </span>
               </>
             );

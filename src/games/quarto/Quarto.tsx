@@ -123,7 +123,7 @@ export default function Quarto() {
             : giving
               ? `${names[player]}: choose a piece for ${names[other]} to place. Drag it to the hand-over spot, or tap it.`
               : `${names[player]}: place the piece you were given. Drag it onto the board, or tap a spot.`)}
-        {status.state === 'won' && `${names[status.winner]} completes a line and wins!`}
+        {status.state === 'won' && `${names[status.winner]} completes a line and wins`}
         {status.state === 'draw' && 'The board is full: a draw.'}
       </TurnBanner>
 

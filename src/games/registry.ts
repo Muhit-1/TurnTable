@@ -12,6 +12,8 @@ export interface GameMeta {
   category: Category;
   /** true once the game is playable and has an allgames/<id>/index.html entry page */
   ready: boolean;
+  /** most people who can sit at one game (every game takes at least two); default 2 */
+  maxPlayers?: 2 | 3 | 4;
   objective: string;
   setup: string;
   howToPlay: string;
@@ -232,6 +234,7 @@ export const games: GameMeta[] = [
     title: 'Ludo',
     category: 'dice',
     ready: true,
+    maxPlayers: 4,
     objective:
       'Race all four of your tokens around the board and into your home triangle before your opponent does.',
     setup:
@@ -248,6 +251,7 @@ export const games: GameMeta[] = [
     title: 'Snakes and Ladders',
     category: 'dice',
     ready: true,
+    maxPlayers: 4,
     objective: 'Be the first to move your token from square 1 to the final numbered square (usually 100).',
     setup:
       'Each player takes a token and starts off the board (or on square 1); the board has ladders (climb up) and snakes (slide down) scattered across it.',
@@ -262,6 +266,7 @@ export const games: GameMeta[] = [
     title: 'Yahtzee',
     category: 'dice',
     ready: true,
+    maxPlayers: 4,
     objective: 'Score the most total points by rolling dice into scoring combinations over 13 rounds.',
     setup:
       'Each player has 5 dice and a scorecard listing upper-section categories (Ones-Sixes) and lower-section categories (3/4-of-a-Kind, Full House, Straights, Yahtzee, Chance).',
@@ -321,6 +326,7 @@ export const games: GameMeta[] = [
     title: 'Go Fish',
     category: 'card',
     ready: true,
+    maxPlayers: 4,
     objective: 'Collect the most four-of-a-kind sets ("books") by asking your opponent for cards.',
     setup:
       'Standard 52-card deck; deal 5 cards to each player (2-player game), remaining cards form the face-down draw pile ("the ocean").',
@@ -335,6 +341,7 @@ export const games: GameMeta[] = [
     title: 'Uno-style matching',
     category: 'card',
     ready: true,
+    maxPlayers: 4,
     objective: 'Be the first player to get rid of all your cards.',
     setup:
       'Shuffle a deck of color/number cards (or an adapted standard deck) into a draw pile; deal 7 cards to each player; flip the top card of the remaining pile to start the discard pile.',
@@ -349,6 +356,7 @@ export const games: GameMeta[] = [
     title: 'Memory / Concentration',
     category: 'card',
     ready: true,
+    maxPlayers: 4,
     objective: 'Collect more matching pairs than your opponent.',
     setup:
       'Shuffle a deck of paired cards (numbers, pictures, or a standard deck) and lay every card face-down in a grid.',
@@ -377,6 +385,7 @@ export const games: GameMeta[] = [
     title: 'Scrabble-style word building',
     category: 'party',
     ready: true,
+    maxPlayers: 4,
     objective: 'Score the most points by building words on a shared board.',
     setup:
       'Put letter tiles (each with a point value) in a bag; each player draws 7 tiles; start with an empty board with a marked center square.',
@@ -405,3 +414,7 @@ export const games: GameMeta[] = [
 ];
 
 export const getGame = (id: string): GameMeta | undefined => games.find((g) => g.id === id);
+
+/** How many people can play a game, as shown to visitors: "2" or "2–4". */
+export const playerRange = (g: GameMeta): string =>
+  g.maxPlayers && g.maxPlayers > 2 ? `2–${g.maxPlayers}` : '2';

@@ -105,8 +105,8 @@ function Match({
           (isCpuTurn
             ? `${names[player]} is thinking…`
             : `${possessive(names[player])} turn: turn over two cards.`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
-        {status.state === 'draw' && "It's a draw!"}
+        {status.state === 'won' && `${names[status.winner]} wins`}
+        {status.state === 'draw' && "It's a draw"}
       </TurnBanner>
 
       <BoardFrame>

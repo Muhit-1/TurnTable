@@ -3,6 +3,12 @@ import { connect4Engine } from './engine';
 import { checkWin, createEmptyBoard, dropDisc, getValidColumns } from './logic';
 import { COLS, ROWS } from './types';
 
+/** The value, or a test failure if there is none. */
+const must = <T>(v: T | null | undefined): T => {
+  if (v == null) throw new Error('expected a value');
+  return v;
+};
+
 const play = (moves: number[]) => {
   let s = connect4Engine.initialState();
   for (const m of moves) {
@@ -17,12 +23,12 @@ describe('connect4 logic', () => {
   it('drops a disc to the lowest open row', () => {
     const r = dropDisc(createEmptyBoard(), 3, 1);
     expect(r?.row).toBe(ROWS - 1);
-    expect(dropDisc(r!.board, 3, 2)?.row).toBe(ROWS - 2);
+    expect(dropDisc(must(r).board, 3, 2)?.row).toBe(ROWS - 2);
   });
 
   it('rejects a drop in a full column and removes it from valid columns', () => {
     let b = createEmptyBoard();
-    for (let i = 0; i < ROWS; i++) b = dropDisc(b, 0, 1)!.board;
+    for (let i = 0; i < ROWS; i++) b = must(dropDisc(b, 0, 1)).board;
     expect(dropDisc(b, 0, 2)).toBeNull();
     expect(getValidColumns(b)).not.toContain(0);
     expect(getValidColumns(b)).toHaveLength(COLS - 1);
@@ -61,7 +67,7 @@ describe('connect4 logic', () => {
   });
 
   it('checkWin finds nothing on a lone disc', () => {
-    const r = dropDisc(createEmptyBoard(), 3, 1)!;
+    const r = must(dropDisc(createEmptyBoard(), 3, 1));
     expect(checkWin(r.board, r.row, 3, 1)).toBeNull();
   });
 });

@@ -82,7 +82,7 @@ function Match({
       <TurnBanner>
         {lastPassed && !over && `${names[player === 1 ? 2 : 1]} passed. `}
         {!over && (isCpuTurn ? 'Computer is thinking…' : `${possessive(names[player])} turn`)}
-        {status.state === 'won' && `Game over — ${names[status.winner]} wins by ${Math.abs(lead)} points!`}
+        {status.state === 'won' && `Game over — ${names[status.winner]} wins by ${Math.abs(lead)} points`}
         {status.state === 'draw' && 'Game over — a draw.'}
       </TurnBanner>
 

@@ -66,7 +66,7 @@ export default function Checkers() {
           (isCpuTurn
             ? 'Computer is thinking…'
             : `${possessive(names[player])} turn${mustCapture ? ' — you must capture' : ''}`)}
-        {status.state === 'won' && `${names[status.winner]} wins!`}
+        {status.state === 'won' && `${names[status.winner]} wins`}
         {status.state === 'draw' && 'Draw — 40 moves without a capture or a man moving.'}
       </TurnBanner>
 

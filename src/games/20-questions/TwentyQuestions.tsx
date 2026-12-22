@@ -193,7 +193,7 @@ function Round({
             : `${guesserName}: ask a yes/no question or make a guess`)}
         {!over && state.phase === 'answer' && `${answererName}: answer honestly`}
         {state.ended === 'solved' &&
-          `${guesserName} got it in ${state.log.length} turn${state.log.length > 1 ? 's' : ''}!`}
+          `${guesserName} got it in ${state.log.length} turn${state.log.length > 1 ? 's' : ''}`}
         {state.ended === 'out-of-questions' &&
           `${answererName} wins — out of questions${secret ? `. It was “${secret}”.` : '.'}`}
         {state.ended === 'gave-up' &&

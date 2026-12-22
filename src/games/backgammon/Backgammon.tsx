@@ -152,7 +152,7 @@ export default function Backgammon() {
                 : `${possessive(names[player])} turn: select a checker, then where to move it`)}
         {status.state === 'won' &&
           (state.off[status.winner] === CHECKERS
-            ? `${names[status.winner]} bears off all ${CHECKERS} checkers and wins ${points} ${points === 1 ? 'point' : 'points'}!`
+            ? `${names[status.winner]} bears off all ${CHECKERS} checkers and wins ${points} ${points === 1 ? 'point' : 'points'}`
             : `${names[status.winner]} wins ${points} ${points === 1 ? 'point' : 'points'}: the double was dropped.`)}
       </TurnBanner>
 
